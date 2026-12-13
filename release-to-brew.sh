@@ -169,7 +169,7 @@ cask "$CASK_TOKEN" do
   desc "Context-aware AI assistant"
   homepage "https://github.com/$SOURCE_REPO"
 
-  depends_on macos: :big_sur
+  depends_on :macos
 
   app "$APP_NAME.app"
 
@@ -182,44 +182,6 @@ cask "$CASK_TOKEN" do
   ]
 end
 EOF
-
-    cat >"$TAP_DIR/README.md" <<EOF
-# Homebrew Tap
-
-Shared Homebrew tap for apps by ${TAP_OWNER}.
-
-## Available Casks
-
-### Sidey
-
-\`\`\`sh
-brew install --cask ${TAP_OWNER}/${TAP_NAME}/${CASK_TOKEN}
-\`\`\`
-
-### Quitty
-
-\`\`\`sh
-brew install --cask ${TAP_OWNER}/${TAP_NAME}/quitty
-\`\`\`
-
-### Flux Monitor
-
-\`\`\`sh
-brew install --cask ${TAP_OWNER}/${TAP_NAME}/flux-monitor
-\`\`\`
-
-## Tap First
-
-You can also tap the repository first, then install casks by token:
-
-\`\`\`sh
-brew tap ${TAP_OWNER}/${TAP_NAME}
-brew install --cask ${CASK_TOKEN}
-\`\`\`
-EOF
-
-    rm -f "$TAP_DIR/.github/workflows/tests.yml"
-    rmdir "$TAP_DIR/.github/workflows" "$TAP_DIR/.github" 2>/dev/null || true
 }
 
 run_brew_checks() {
@@ -251,15 +213,12 @@ run_brew_checks() {
 }
 
 commit_and_push() {
-    git -C "$TAP_DIR" add "Casks/${CASK_TOKEN}.rb" README.md
-    if git -C "$TAP_DIR" ls-files --error-unmatch .github/workflows/tests.yml >/dev/null 2>&1; then
-        git -C "$TAP_DIR" add -A .github/workflows/tests.yml
-    fi
-
-    if git -C "$TAP_DIR" diff --cached --quiet; then
+    local cask="Casks/${CASK_TOKEN}.rb"
+    git -C "$TAP_DIR" add -- "$cask"
+    if git -C "$TAP_DIR" diff --cached --quiet -- "$cask"; then
         echo "No Homebrew tap changes to commit."
     else
-        git -C "$TAP_DIR" commit -m "Update ${CASK_TOKEN} to ${VERSION}"
+        git -C "$TAP_DIR" commit -m "Update ${CASK_TOKEN} to ${VERSION}" -- "$cask"
     fi
 
     if [ "$SKIP_BREW_PUSH" = "1" ]; then
