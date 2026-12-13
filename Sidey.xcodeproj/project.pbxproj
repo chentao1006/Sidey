@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+        A61212010000000000000001 /* PromptPersistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = A61212010000000000000003 /* PromptPersistence.swift */; };
+        A61212010000000000000002 /* PromptPersistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = A61212010000000000000003 /* PromptPersistence.swift */; };
 		BEA60E46BBA4090F025E4058 /* Aptabase in Frameworks */ = {isa = PBXBuildFile; productRef = 5961A56CCD5B160925F62BED /* Aptabase */; };
 		C655F1792F74E2E00044CC01 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = E5A0090229C12345001A2B3C /* Sparkle */; };
 		C655F1802F74EA820044CC01 /* AssistantWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6C655502F6C44B4003A4BBD /* AssistantWindow.swift */; };
@@ -65,6 +67,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+        A61212010000000000000003 /* PromptPersistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptPersistence.swift; sourceTree = "<group>"; };
 		C655F1982F74EA820044CC01 /* Sidey-Appstore.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Sidey-Appstore.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		C655F1992F74EA830044CC01 /* Sidey-Appstore-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Sidey-Appstore-Info.plist"; path = "/Users/chentao/Projects/chentao1006/sidey/Sidey-Appstore-Info.plist"; sourceTree = "<absolute>"; };
 		C655F19C2F760001004CC01 /* PopClip */ = {isa = PBXFileReference; lastKnownFileType = folder; path = PopClip; sourceTree = "<group>"; };
@@ -148,6 +151,7 @@
 				C6C655432F6C44B4003A4BBD /* NotificationManager.swift */,
 				C655F19D2F760010004CC01 /* PopClipIntegration.swift */,
 				C6C655442F6C44B4003A4BBD /* PromptStore.swift */,
+				A61212010000000000000003 /* PromptPersistence.swift */,
 				C6C655452F6C44B4003A4BBD /* SyncManager.swift */,
 				C6C655A12F6C44B4003A4BBD /* SelectionManager.swift */,
 				C6C655A22F6C44B4003A4BBD /* OCRManager.swift */,
@@ -350,6 +354,7 @@
 				C655F1812F74EA820044CC01 /* NotificationManager.swift in Sources */,
 				C655F1822F74EA820044CC01 /* ContextAIApp.swift in Sources */,
 				C655F1832F74EA820044CC01 /* PromptStore.swift in Sources */,
+				A61212010000000000000001 /* PromptPersistence.swift in Sources */,
 				C655F1842F74EA820044CC01 /* Localization.swift in Sources */,
 				C655F1852F74EA820044CC01 /* HotKeyManager.swift in Sources */,
 				C655F1862F74EA820044CC01 /* SyncManager.swift in Sources */,
@@ -377,6 +382,7 @@
 				C6C655572F6C44B4003A4BBD /* NotificationManager.swift in Sources */,
 				C6C655582F6C44B4003A4BBD /* ContextAIApp.swift in Sources */,
 				C6C655592F6C44B4003A4BBD /* PromptStore.swift in Sources */,
+				A61212010000000000000002 /* PromptPersistence.swift in Sources */,
 				C6C6555A2F6C44B4003A4BBD /* Localization.swift in Sources */,
 				C6C6555B2F6C44B4003A4BBD /* HotKeyManager.swift in Sources */,
 				C6C6555C2F6C44B4003A4BBD /* SyncManager.swift in Sources */,

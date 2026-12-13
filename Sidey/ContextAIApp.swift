@@ -64,37 +64,166 @@ enum PendingTextPresentation {
     case placeholder
 }
 
-private final class CursorAssistantPanel: NSPanel {
+extension Notification.Name {
+    static let quickPanelEscape = Notification.Name("SideyQuickPanelEscape")
+    static let quickPanelOpened = Notification.Name("SideyQuickPanelOpened")
+}
+
+final class QuickAssistantPanel: NSPanel {
+    var hasResponse = false
+    var hasDraft = false
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
     override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown, let contentView {
+            let point = contentView.convert(event.locationInWindow, from: nil)
+            let inset = Self.contentInset
+            // Reserve only the empty border for dragging. Editors and controls keep their events.
+            if !contentView.bounds.insetBy(dx: inset, dy: inset).contains(point) {
+                if !isKeyWindow {
+                    makeKeyAndOrderFront(nil)
+                    AppDelegate.shared.focusAssistantInput(in: self)
+                }
+                performDrag(with: event)
+                fit(height: frame.height)
+                return
+            }
+        }
         if event.type == .keyDown, event.keyCode == 53 {
             // Let the active input method consume Escape while composition is in progress.
             if let textView = firstResponder as? NSTextView, textView.hasMarkedText() {
                 super.sendEvent(event)
-            } else {
-                AppDelegate.shared.closeCursorAssistantPanel(returnFocus: true)
+            } else if !event.isARepeat {
+                if hasResponse {
+                    NotificationCenter.default.post(name: .quickPanelEscape, object: self)
+                } else {
+                    performClose(nil)
+                }
             }
             return
         }
         super.sendEvent(event)
     }
 
-    override func mouseDown(with event: NSEvent) {
-        let isTitleBarDrag = event.type == .leftMouseDown
-            && event.locationInWindow.y >= frame.height - 40
-        if isTitleBarDrag {
-            performDrag(with: event)
-            return
+    static let initialSize = NSSize(width: 540, height: 112)
+    static let contentInset: CGFloat = 16
+
+    static func heightLimit(for visibleHeight: CGFloat) -> CGFloat {
+        floor(visibleHeight * 0.85)
+    }
+
+    private var top: CGFloat = 0
+    private var lastLayoutTop: CGFloat?
+
+    enum Placement {
+        case center, hotKey, cursor, menuBar
+    }
+
+    func place(on screen: NSScreen?, placement: Placement, menuButton: NSRect?) {
+        guard let bounds = screen?.visibleFrame else { return }
+        let mouse = NSEvent.mouseLocation
+        let left: CGFloat
+        switch placement {
+        case .menuBar:
+            left = (menuButton?.midX ?? mouse.x) - frame.width / 2
+            top = min(menuButton?.minY ?? bounds.maxY, bounds.maxY) - 6
+        case .cursor:
+            // Keep the input near the click, flipping above it near the bottom edge.
+            left = mouse.x - 24
+            let below = mouse.y - 12
+            top = below - Self.initialSize.height >= bounds.minY + 16
+                ? below : mouse.y + 12 + Self.initialSize.height
+        case .hotKey, .center:
+            left = bounds.midX - frame.width / 2
+            let centerY = placement == .hotKey ? bounds.minY + bounds.height * 0.61803398875 : bounds.midY
+            top = centerY + Self.initialSize.height / 2
         }
-        super.mouseDown(with: event)
+        top = min(top, bounds.maxY - 6)
+        let x = max(bounds.minX + 8, min(left, bounds.maxX - frame.width - 8))
+        setFrameOrigin(NSPoint(x: x, y: max(bounds.minY + 16, top - frame.height)))
+        lastLayoutTop = frame.maxY
+    }
+
+    func avoidCovering(_ others: [QuickAssistantPanel], within bounds: NSRect) {
+        let start = frame.origin
+        let dx: CGFloat = frame.midX > bounds.midX ? -36 : 36
+        let dy: CGFloat = frame.midY > bounds.midY ? -48 : 48
+        for step in 0...others.count {
+            let x = min(max(start.x + CGFloat(step) * dx, bounds.minX + 8), bounds.maxX - frame.width - 8)
+            let y = min(max(start.y + CGFloat(step) * dy, bounds.minY + 16), bounds.maxY - frame.height - 6)
+            let candidate = NSPoint(x: x, y: y)
+            let edge = y + frame.height
+            if others.contains(where: { abs($0.frame.minX - x) < 32 && abs($0.frame.maxY - edge) < 42 }) { continue }
+            if step > 0 {
+                setFrameOrigin(candidate)
+                top = frame.maxY
+                lastLayoutTop = top
+            }
+            break
+        }
+    }
+
+    func fit(height: CGFloat) {
+        guard height > 0, let bounds = (screen ?? NSScreen.main)?.visibleFrame else { return }
+        let bottom = bounds.minY + 16
+        let ceiling = bounds.maxY - 6
+        // Keep the original anchor when growth pushes the panel up from the bottom.
+        if frame.maxY != lastLayoutTop { top = frame.maxY }
+        var rect = frame
+        rect.size.height = min(ceil(height), Self.heightLimit(for: bounds.height), ceiling - bottom)
+        rect.origin.y = max(bottom, min(top, ceiling) - rect.height)
+        // A move or display change can require repositioning even at the height cap.
+        if rect != frame { setFrame(rect, display: true) }
+        lastLayoutTop = frame.maxY
+    }
+
+    func constrainAfterResize() {
+        guard isVisible, let bounds = (screen ?? NSScreen.main)?.visibleFrame else { return }
+        let y = max(bounds.minY + 16, min(frame.minY, bounds.maxY - frame.height - 6))
+        guard y != frame.minY else { return }
+        setFrameOrigin(NSPoint(x: frame.minX, y: y))
+        lastLayoutTop = frame.maxY
+    }
+
+    override func performClose(_ sender: Any?) {
+        AppDelegate.shared.closeQuickAssistantPanel(self, returnFocus: true)
     }
 }
 
 struct PendingAssistantText {
     let text: String
     let presentation: PendingTextPresentation
+}
+
+/// Keeps the active conversation available while Sidey changes presentation
+/// (regular window or quick panel).
+final class AssistantSessionCoordinator {
+    static let shared = AssistantSessionCoordinator()
+
+    private(set) var states: [String: SessionState] = [:]
+
+    private var historyObserver: AnyCancellable?
+
+    private init() {
+        historyObserver = HistoryStore.shared.removed.sink { [weak self] ids in
+            guard let self else { return }
+            for key in self.states.keys {
+                self.states[key]?.exchanges.removeAll { ids.contains($0.id) }
+            }
+        }
+    }
+
+    func state(for key: String) -> SessionState? { states[key] }
+
+    func resetSessions(for bundleID: String) {
+        states = states.filter { !$0.key.hasPrefix(bundleID + "|") }
+    }
+
+    func save(_ state: SessionState, for key: String) {
+        guard !key.isEmpty else { return }
+        states[key] = state
+    }
 }
 
 class AppDelegate: NSObject, NSApplicationDelegate {
@@ -109,22 +238,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var launchedAsLoginItem = false
     
     private var statusItem: NSStatusItem?
+    private var lastMenuActionTime: TimeInterval = 0
     private var statusMenu: NSMenu?
-    private var menuBarAssistantPopover: NSPopover?
-    private var cursorAssistantPanel: NSPanel?
+    private var quickPanels: [String: QuickAssistantPanel] = [:]
     private let updaterViewModel = UpdaterViewModel()
-    private let menuBarAssistantSize = NSSize(width: 320, height: 540)
     private var pendingAssistantSwitch: (bundleID: String, promptID: String)?
-    private var pendingSelectedTextForAssistant: PendingAssistantText?
+    private var pendingSelections: [String: PendingAssistantText] = [:]
     private var dailyHeartbeatTimer: Timer?
     #if !APPSTORE
     private var accessibilityCancellable: AnyCancellable?
     #endif
 
-    private var isCursorAssistantPinned: Bool {
-        UserDefaults.standard.object(forKey: "alwaysOnTop") as? Bool ?? true
-    }
-    
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSAppleEventManager.shared().setEventHandler(
             self,
@@ -153,6 +277,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         setupAssistantWindow()
         setupIconWindow()
         setupStatusItem()
+        // Nonactivating panels can lose key status before the next outside click.
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in
+            self?.hidePanelsWithoutResponse(except: nil)
+        }
+        NSEvent.addLocalMonitorForEvents(matching: clicks) { [weak self] event in
+            self?.hidePanelsWithoutResponse(except: event.window)
+            return event
+        }
+        NotificationManager.shared.openPendingResponseIfNeeded()
         
         let showDockIcon = UserDefaults.standard.bool(forKey: "showDockIcon")
         NSApplication.shared.setActivationPolicy(showDockIcon ? .regular : .accessory)
@@ -202,7 +336,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         
         NotificationCenter.default.addObserver(forName: Notification.Name("CXAIToggleMainWindow"), object: nil, queue: .main) { _ in
-            self.showAssistantWithCurrentSelection(positionInputAtMouse: true)
+            self.showAssistantWithCurrentSelection(placement: .hotKey)
         }
         
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { [weak self] notification in
@@ -297,12 +431,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let text = components.queryItems?.first(where: { $0.name == "text" })?.value,
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            showAssistant(reopenMenuBarPopover: true)
+            showAssistant(placement: .cursor)
             return
         }
 
         queueSelectedTextForAssistant(text, presentation: .placeholder)
-        showAssistant(reopenMenuBarPopover: true, positionInputAtMouse: true)
+        showAssistant(placement: .cursor)
         notifyPendingSelectedTextIfNeeded()
     }
     
@@ -351,8 +485,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let iconView = AdsorptionIconView(onClick: { [weak self] in
             self?.showAssistant()
         }, onClickWithAssistant: { [weak self] promptID in
-            self?.showAssistant()
-            let bundleID = DockingManager.shared.lastObservedBundleID ?? ""
+            let bundleID = DockingManager.shared.lastObservedBundleID ?? ContextDetector.shared.currentBundleID
+            self?.showAssistant(bundleID: bundleID)
             NotificationCenter.default.post(name: Notification.Name("SideyDirectSend"), object: nil, userInfo: [
                 "promptID": promptID,
                 "bundleID": bundleID
@@ -363,23 +497,26 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         DockingManager.shared.iconWindow = window
     }
     
-    func showAssistant(targetScreen: NSScreen? = nil, shouldActivate: Bool = true, reopenMenuBarPopover: Bool = false, positionInputAtMouse: Bool = false) {
+    func showAssistant(targetScreen: NSScreen? = nil, shouldActivate: Bool = true,
+                       placement: QuickAssistantPanel.Placement = .center, bundleID: String? = nil) {
         AppAnalytics.trackEvent("show_assistant")
         if usesRegularAssistantWindow {
-            showStandardAssistant(targetScreen: targetScreen, shouldActivate: shouldActivate, positionInputAtMouse: positionInputAtMouse)
-        } else if positionInputAtMouse {
-            showCursorAssistantPanel()
+            showStandardAssistant(targetScreen: targetScreen, shouldActivate: shouldActivate,
+                                  positionInputAtMouse: placement == .cursor || placement == .hotKey)
         } else {
-            showMenuBarAssistantPopover(forceReopen: reopenMenuBarPopover, positionInputAtMouse: positionInputAtMouse)
+            showQuickPanel(for: bundleID ?? contextDetector.currentBundleID, on: targetScreen ?? screenForMouseCursor(), placement: placement)
         }
     }
-    
-    func showAssistantWithCurrentSelection(targetScreen: NSScreen? = nil, shouldActivate: Bool = true, reopenMenuBarPopover: Bool = false, positionInputAtMouse: Bool = false) {
-        showAssistant(targetScreen: targetScreen, shouldActivate: shouldActivate, reopenMenuBarPopover: reopenMenuBarPopover, positionInputAtMouse: positionInputAtMouse)
+
+    private func showAssistantWithCurrentSelection(placement: QuickAssistantPanel.Placement = .center) {
+        let bundleID = contextDetector.currentBundleID
+        showAssistant(placement: placement, bundleID: bundleID)
         #if !APPSTORE
-        captureSelectedTextForAssistantAsync { [weak self] text in
-            if let text = text {
-                self?.queueSelectedTextForAssistant(text)
+        let target: NSWindow? = usesRegularAssistantWindow ? assistantWindow : quickPanels[bundleID]
+        if let panel = target as? QuickAssistantPanel, panel.hasDraft || panel.hasResponse { return }
+        captureSelectedTextForAssistantAsync { [weak self, weak target] text in
+            if let text, target?.isVisible == true {
+                self?.queueSelectedTextForAssistant(text, bundleID: bundleID)
                 self?.notifyPendingSelectedTextIfNeeded()
             }
         }
@@ -409,18 +546,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         
-        DispatchQueue.global(qos: .userInitiated).async {
-            let text = SelectionManager.shared.getSelectedText(from: app, allowClipboardFallback: true)
-            DispatchQueue.main.async {
-                if let t = text, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    completion(t)
-                } else {
-                    completion(nil)
-                }
-            }
+        guard let app else { completion(nil); return }
+        SelectionManager.shared.capture(from: app, allowClipboardFallback: true) { text, _ in
+            completion(text)
         }
     }
-    
+
     private func selectionSourceApplication() -> NSRunningApplication? {
         if let frontmost = NSWorkspace.shared.frontmostApplication,
            frontmost.bundleIdentifier != Bundle.main.bundleIdentifier {
@@ -432,33 +563,45 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     #endif
     
-    func queueSelectedTextForAssistant(_ selectedText: String?, presentation: PendingTextPresentation = .input) {
+    func queueSelectedTextForAssistant(_ selectedText: String?, presentation: PendingTextPresentation = .input, bundleID: String? = nil) {
         guard let selectedText,
               !selectedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        pendingSelectedTextForAssistant = PendingAssistantText(text: selectedText, presentation: presentation)
+        let key = usesRegularAssistantWindow ? "" : (bundleID ?? contextDetector.currentBundleID)
+        pendingSelections[key] = PendingAssistantText(text: selectedText, presentation: presentation)
     }
     
-    func consumeSelectedTextForAssistant() -> PendingAssistantText? {
-        let selectedText = pendingSelectedTextForAssistant
-        pendingSelectedTextForAssistant = nil
-        return selectedText
+    func consumeSelectedTextForAssistant(bundleID: String?) -> PendingAssistantText? {
+        guard (bundleID == nil) == usesRegularAssistantWindow else { return nil }
+        return pendingSelections.removeValue(forKey: bundleID ?? "")
     }
-    
+
     private func notifyPendingSelectedTextIfNeeded() {
-        guard pendingSelectedTextForAssistant != nil else { return }
+        guard !pendingSelections.isEmpty else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
             NotificationCenter.default.post(name: Notification.Name("SideyPendingSelectionAvailable"), object: nil)
         }
     }
     
-    func openAssistant(bundleID: String, promptID: String) {
+    private var pendingHistoryIDs: [String: UUID] = [:]
+
+    func consumePendingHistoryID(for bundleID: String) -> UUID? {
+        pendingHistoryIDs.removeValue(forKey: bundleID)
+    }
+
+    func openAssistant(bundleID: String, promptID: String, historyID: UUID?) {
+        if !usesRegularAssistantWindow, let historyID,
+           HistoryStore.shared.interactions.contains(where: { $0.id == historyID && $0.appBundleID == bundleID }) {
+            pendingHistoryIDs[bundleID] = historyID
+            showAssistant(bundleID: bundleID)
+            return
+        }
         let targetApp = NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == bundleID }
         let targetScreen = targetApp.flatMap { screenForApp($0) }
         pendingAssistantSwitch = (bundleID, promptID)
         DebugLogger.shared.log("Opening assistant from notification for \(bundleID)|\(promptID).", type: .info)
         
         let showAndSwitch = {
-            self.showAssistant(targetScreen: targetScreen, reopenMenuBarPopover: true)
+            self.showAssistant(targetScreen: targetScreen, bundleID: bundleID)
             
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                 DebugLogger.shared.log("Posting assistant switch for \(bundleID)|\(promptID).", type: .info)
@@ -469,8 +612,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 )
             }
         }
-        
-        closeMenuBarAssistantPopoverIfNeeded()
         
         if let appURL = targetApp?.bundleURL ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
             let configuration = NSWorkspace.OpenConfiguration()
@@ -494,7 +635,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
     
-    func consumePendingAssistantSwitch() -> (bundleID: String, promptID: String)? {
+    func consumePendingAssistantSwitch(for bundleID: String?) -> (bundleID: String, promptID: String)? {
+        guard usesRegularAssistantWindow ? bundleID == nil : bundleID == pendingAssistantSwitch?.bundleID else { return nil }
         let value = pendingAssistantSwitch
         pendingAssistantSwitch = nil
         return value
@@ -504,18 +646,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         (UserDefaults.standard.string(forKey: "assistantWindowType") ?? "menuBarPopover") == "regularWindow"
     }
     
-    var isAssistantVisible: Bool {
-        if usesRegularAssistantWindow {
-            return assistantWindow?.isVisible == true
-        }
-        return menuBarAssistantPopover?.isShown == true
-    }
-    
     func applyAssistantWindowTypePreference() {
         if usesRegularAssistantWindow {
-            if menuBarAssistantPopover?.isShown == true {
-                menuBarAssistantPopover?.performClose(nil)
-            }
+            quickPanels.values.forEach { $0.orderOut(nil) }
         } else {
             if assistantWindow?.isVisible == true {
                 assistantWindow?.orderOut(nil)
@@ -532,37 +665,31 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         SyncManager.shared.syncToCloud()
         
         DispatchQueue.main.async {
-            self.showAssistant(reopenMenuBarPopover: true)
+            self.showAssistant()
         }
     }
     
-    func updateMenuBarAssistantPopoverBehavior() {
-        menuBarAssistantPopover?.behavior = UserDefaults.standard.bool(forKey: "alwaysOnTop") ? .applicationDefined : .transient
-    }
-    
-    func closeMenuBarAssistantPopoverIfNeeded() {
-        if menuBarAssistantPopover?.isShown == true {
-            menuBarAssistantPopover?.performClose(nil)
-        }
+    func discardQuickSession(for bundleID: String) {
+        pendingSelections[bundleID] = nil
+        pendingHistoryIDs[bundleID] = nil
+        if pendingAssistantSwitch?.bundleID == bundleID { pendingAssistantSwitch = nil }
+        AssistantSessionCoordinator.shared.resetSessions(for: bundleID)
     }
 
-    func closeCursorAssistantPanel(returnFocus: Bool) {
-        cursorAssistantPanel?.orderOut(nil)
-        guard returnFocus else { return }
+    func closeQuickAssistantPanel(_ panel: QuickAssistantPanel, returnFocus: Bool) {
+        if panel.isKeyWindow { SelectionManager.shared.cancelCapture() }
+        panel.orderOut(nil)
+        guard returnFocus, NSApp.isActive else { return }
 
-        let bundleID = ContextDetector.shared.currentBundleID
-        guard !bundleID.isEmpty,
-              bundleID != Bundle.main.bundleIdentifier,
+        guard let bundleID = quickPanels.first(where: { $0.value === panel })?.key,
+              !bundleID.isEmpty, bundleID != Bundle.main.bundleIdentifier,
               let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first,
               !app.isTerminated else { return }
         app.activate(options: [.activateAllWindows])
     }
     
     private func showStandardAssistant(targetScreen: NSScreen? = nil, shouldActivate: Bool = true, positionInputAtMouse: Bool = false) {
-        if menuBarAssistantPopover?.isShown == true {
-            menuBarAssistantPopover?.performClose(nil)
-        }
-        cursorAssistantPanel?.orderOut(nil)
+        quickPanels.values.forEach { $0.orderOut(nil) }
         
         guard let window = assistantWindow else {
             setupAssistantWindow()
@@ -649,7 +776,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         return nil
     }
 
-    private func focusAssistantInput(in window: NSWindow) {
+    func focusAssistantInput(in window: NSWindow) {
         guard let contentView = window.contentView,
               let inputView = firstEditableTextView(in: contentView) else { return }
         window.makeFirstResponder(inputView)
@@ -785,120 +912,73 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
     
-    private func showMenuBarAssistantPopover(allowToggle: Bool = false, forceReopen: Bool = false, positionInputAtMouse: Bool = false) {
-        guard let button = statusItem?.button else { return }
-
-        cursorAssistantPanel?.orderOut(nil)
-        
-        if assistantWindow?.isVisible == true {
-            assistantWindow?.orderOut(nil)
-        }
-        
-        if menuBarAssistantPopover == nil {
-            let popover = NSPopover()
-            popover.behavior = UserDefaults.standard.bool(forKey: "alwaysOnTop") ? .applicationDefined : .transient
-            popover.animates = true
-            popover.contentSize = menuBarAssistantSize
-            popover.contentViewController = NSHostingController(rootView: AssistantWindow(hidesDockingControl: true))
-            menuBarAssistantPopover = popover
-        }
-        
-        guard let popover = menuBarAssistantPopover else { return }
-        updateMenuBarAssistantPopoverBehavior()
-        
-        if popover.isShown {
-            if allowToggle {
-                popover.performClose(nil)
-            } else if forceReopen {
-                popover.performClose(nil)
-                DispatchQueue.main.async { [weak self] in
-                    self?.showMenuBarAssistantPopover(positionInputAtMouse: positionInputAtMouse)
-                }
-            } else {
-                if positionInputAtMouse, let popoverWindow = popover.contentViewController?.view.window {
-                    alignAssistantInputTopLeft(to: NSEvent.mouseLocation, in: popoverWindow)
-                }
-                NotificationCenter.default.post(name: Notification.Name("SideyRefreshContext"), object: nil, userInfo: nil)
-            }
-            return
-        }
-        
-        contextDetector.refresh()
-        NSApplication.shared.activate(ignoringOtherApps: true)
-        popover.contentSize = menuBarAssistantSize
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        if positionInputAtMouse {
-            let mouseLocation = NSEvent.mouseLocation
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self, weak popover] in
-                guard let self, let popoverWindow = popover?.contentViewController?.view.window else { return }
-                self.alignAssistantInputTopLeft(to: mouseLocation, in: popoverWindow)
-            }
-        }
-        NotificationCenter.default.post(name: Notification.Name("SideyRefreshContext"), object: nil, userInfo: nil)
-        
-        DispatchQueue.main.async {
-            popover.contentViewController?.view.window?.level = .floating
-        }
-    }
-
-    /// A cursor-anchored assistant has no Popover arrow, but remains transient like one:
-    /// it closes automatically whenever Sidey loses focus.
-    private func showCursorAssistantPanel() {
-        if menuBarAssistantPopover?.isShown == true {
-            menuBarAssistantPopover?.performClose(nil)
-        }
+    private func showQuickPanel(for bundleID: String, on screen: NSScreen?, placement: QuickAssistantPanel.Placement) {
+        SelectionManager.shared.cancelCapture()
         assistantWindow?.orderOut(nil)
 
-        let panel: NSPanel
-        if let existingPanel = cursorAssistantPanel {
+        let panel: QuickAssistantPanel
+        if let existingPanel = quickPanels[bundleID] {
             panel = existingPanel
         } else {
-            let newPanel = CursorAssistantPanel(
-                contentRect: NSRect(origin: .zero, size: menuBarAssistantSize),
-                styleMask: [.borderless, .fullSizeContentView],
+            let newPanel = QuickAssistantPanel(
+                contentRect: NSRect(origin: .zero, size: QuickAssistantPanel.initialSize),
+                styleMask: [.borderless, .nonactivatingPanel],
                 backing: .buffered,
                 defer: false
             )
             newPanel.isReleasedWhenClosed = false
             newPanel.isFloatingPanel = true
             newPanel.becomesKeyOnlyIfNeeded = false
-            newPanel.isMovableByWindowBackground = false
+            newPanel.isMovable = true
             newPanel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .transient]
-            newPanel.hidesOnDeactivate = !isCursorAssistantPinned
+            newPanel.hidesOnDeactivate = false
             newPanel.level = .floating
             newPanel.isOpaque = false
             newPanel.backgroundColor = .clear
             newPanel.hasShadow = true
-            let contentView = NSHostingView(rootView: AssistantWindow(hidesDockingControl: true, showsCloseButton: true))
+            let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first
+            let url = app?.bundleURL ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+            let context = ContextDetector.AppContext(
+                bundleID: bundleID,
+                appName: app?.localizedName ?? url?.deletingPathExtension().lastPathComponent ?? bundleID,
+                appIcon: app?.icon ?? url.map { NSWorkspace.shared.icon(forFile: $0.path) }
+            )
+            let contentView = NSHostingView(rootView: AssistantWindow(quickApp: context, panel: newPanel))
+            contentView.sizingOptions = []
             contentView.wantsLayer = true
-            contentView.layer?.cornerRadius = 12
+            contentView.layer?.cornerCurve = .continuous
+            contentView.layer?.cornerRadius = 26
             contentView.layer?.masksToBounds = true
             newPanel.contentView = contentView
+            // AppKit can resize the hosting window around its top edge after SwiftUI layout.
             NotificationCenter.default.addObserver(
-                forName: NSWindow.didResignKeyNotification,
-                object: newPanel,
-                queue: .main
-            ) { [weak self, weak newPanel] _ in
-                guard self?.isCursorAssistantPinned == false else { return }
-                newPanel?.orderOut(nil)
+                forName: NSWindow.didResizeNotification, object: newPanel, queue: .main
+            ) { [weak newPanel] _ in
+                DispatchQueue.main.async { newPanel?.constrainAfterResize() }
             }
-            cursorAssistantPanel = newPanel
+            quickPanels[bundleID] = newPanel
             panel = newPanel
         }
 
-        let mouseLocation = NSEvent.mouseLocation
-        NSApplication.shared.activate(ignoringOtherApps: true)
-        // Keep the initial, unpositioned frame invisible until the SwiftUI input has laid out.
-        panel.alphaValue = 0
-        panel.makeKeyAndOrderFront(nil)
-        DispatchQueue.main.async { [weak self, weak panel] in
-            guard let self, let panel else { return }
-            self.alignAssistantInputTopLeft(to: mouseLocation, in: panel)
-            panel.makeKey()
-            self.focusAssistantInput(in: panel)
-            panel.alphaValue = 1
+        var menuButton: NSRect?
+        if placement == .menuBar, let button = statusItem?.button, let window = button.window {
+            menuButton = window.convertToScreen(button.convert(button.bounds, to: nil))
         }
-        NotificationCenter.default.post(name: Notification.Name("SideyRefreshContext"), object: nil, userInfo: nil)
+        if !panel.isVisible || !panel.isOnActiveSpace || placement == .cursor {
+            panel.place(on: screen, placement: placement, menuButton: menuButton)
+            if let bounds = screen?.visibleFrame {
+                panel.avoidCovering(quickPanels.values.filter { $0 !== panel && $0.isVisible && $0.isOnActiveSpace },
+                                    within: bounds)
+            }
+        }
+        // Take keyboard focus without waiting for the source application to deactivate.
+        panel.fit(height: panel.frame.height)
+        panel.makeKeyAndOrderFront(nil)
+        NotificationCenter.default.post(name: .quickPanelOpened, object: panel)
+        DispatchQueue.main.async { [weak self, weak panel] in
+            guard let self, let panel, panel.isKeyWindow else { return }
+            self.focusAssistantInput(in: panel)
+        }
     }
 }
 
@@ -976,38 +1056,42 @@ extension AppDelegate: NSMenuDelegate {
         }
     }
     
+
+    private func hidePanelsWithoutResponse(except target: NSWindow?) {
+        // The status button toggles its own panel on mouse-up.
+        let statusClick = target != nil && target === statusItem?.button?.window
+        var owner = statusClick ? quickPanels[contextDetector.currentBundleID] : target
+        while let window = owner, !(window is QuickAssistantPanel) {
+            owner = window.sheetParent ?? window.parent
+        }
+        for panel in quickPanels.values where panel.isVisible && !panel.hasResponse && panel !== owner {
+            panel.orderOut(nil)
+        }
+    }
+
     @objc private func statusItemClicked(_ sender: NSStatusBarButton) {
         let event = NSApplication.shared.currentEvent
         let isRightClick = event?.type == .rightMouseUp || (event?.modifierFlags.contains(.control) == true)
         
+        // Ignore clicks queued before the previous menu action finished.
+        if !isRightClick, let event, event.type == .leftMouseUp {
+            guard event.timestamp > lastMenuActionTime else { return }
+        }
+        defer { lastMenuActionTime = ProcessInfo.processInfo.systemUptime }
+
         if isRightClick {
-            if menuBarAssistantPopover?.isShown == true && !UserDefaults.standard.bool(forKey: "alwaysOnTop") {
-                menuBarAssistantPopover?.performClose(nil)
-            }
+            if let panel = quickPanels[contextDetector.currentBundleID], !panel.hasResponse { panel.orderOut(nil) }
             if let menu = statusMenu {
                 statusItem?.popUpMenu(menu)
             }
+        } else if !usesRegularAssistantWindow, let panel = quickPanels[contextDetector.currentBundleID],
+                  panel.isVisible, panel.isKeyWindow {
+            closeQuickAssistantPanel(panel, returnFocus: true)
         } else {
-            if usesRegularAssistantWindow {
-                showAssistantWithCurrentSelection()
-            } else {
-                if menuBarAssistantPopover?.isShown == true {
-                    showMenuBarAssistantPopover(allowToggle: true)
-                } else {
-                    showMenuBarAssistantPopover(allowToggle: true)
-                    #if !APPSTORE
-                    captureSelectedTextForAssistantAsync { [weak self] text in
-                        if let text = text {
-                            self?.queueSelectedTextForAssistant(text)
-                            self?.notifyPendingSelectedTextIfNeeded()
-                        }
-                    }
-                    #endif
-                }
-            }
+            showAssistantWithCurrentSelection(placement: .menuBar)
         }
     }
-    
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         
@@ -1061,12 +1145,12 @@ extension AppDelegate: NSMenuDelegate {
               let bundleID = info["bundleID"],
               let promptID = info["promptID"] else { return }
         
-        showAssistantWithCurrentSelection()
+        showAssistantWithCurrentSelection(placement: .menuBar)
         NotificationCenter.default.post(name: Notification.Name("SideyDirectSend"), object: nil, userInfo: ["bundleID": bundleID, "promptID": promptID])
     }
     
     @objc private func showAssistantAction() {
-        showAssistantWithCurrentSelection()
+        showAssistantWithCurrentSelection(placement: .menuBar)
     }
     
     @objc private func showSettingsAction() {

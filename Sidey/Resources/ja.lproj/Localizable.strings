@@ -110,11 +110,20 @@
 "Send" = "送信";
 "AI Response" = "応答";
 "Output will appear here..." = "出力はここに表示されます...";
+"Ask a follow-up" = "続けて質問するか、情報を追加…";
+"Enter text" = "何をお手伝いしましょうか？";
 "Thinking..." = "考え中...";
 "Stop" = "停止";
 " (Thinking...)" = " (Thinking...)";
 " (New Answer)" = " (New Answer)";
 "Response Completed" = "応答が完了しました";
+"Clear App History" = "履歴を消去";
+"Clear App History Confirmation" = "「%@」の回答履歴をすべて消去しますか？この操作は取り消せません。";
+"History Delete Failed" = "履歴を削除できませんでした。もう一度お試しください。";
+"Recent History" = "最近の回答";
+"No History" = "回答はまだありません";
+"Close Window" = "ウインドウを閉じる";
+"Close History Preview" = "履歴のプレビューを閉じる";
 "Assistant Response Completed Format" = "%@の応答が完了しました";
 "Retry" = "再試行";
 "Regenerate" = "再生成";
@@ -131,7 +140,8 @@
 "None" = "なし";
 "Back to %@" = "%@ に戻る";
 "Send back to App" = "アプリに送信";
-"Click to expand" = "クリックして展開";
+"Expand question" = "質問を展開";
+"Collapse question" = "質問を折りたたむ";
 "No App" = "アプリなし";
 "Current App:" = "現在のアプリ:";
 "Refresh Frontmost App" = "最前面のアプリを更新";
@@ -151,7 +161,7 @@
 "Append" = "追加";
 "Dismiss" = "閉じる";
 "Paste" = "貼り付け";
-"Clear Clipboard Preview" = "Clear Clipboard Preview";
+"Clear Clipboard Preview" = "クリップボードのプレビューを閉じる";
 
 /* Language */
 "Language" = "言語";

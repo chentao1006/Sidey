@@ -16,7 +16,7 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         }
     }
     
-    func sendNotification(title: String, body: String, bundleID: String, promptID: String) {
+    func sendNotification(title: String, body: String, bundleID: String, promptID: String, historyID: UUID) {
         guard self.isBundledApp else {
             DebugLogger.shared.log("Notification skipped because the app is not running from a bundle.", type: .error)
             return
@@ -28,10 +28,10 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
             
             switch settings.authorizationStatus {
             case .authorized, .provisional, .ephemeral:
-                self.enqueueNotification(title: title, body: body, bundleID: bundleID, promptID: promptID)
+                self.enqueueNotification(title: title, body: body, bundleID: bundleID, promptID: promptID, historyID: historyID)
             case .notDetermined:
                 self.requestAuthorizationForNotification {
-                    self.enqueueNotification(title: title, body: body, bundleID: bundleID, promptID: promptID)
+                    self.enqueueNotification(title: title, body: body, bundleID: bundleID, promptID: promptID, historyID: historyID)
                 }
             case .denied:
                 DebugLogger.shared.log("Notification skipped because permission is denied.", type: .error)
@@ -56,14 +56,15 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         }
     }
     
-    private func enqueueNotification(title: String, body: String, bundleID: String, promptID: String) {
+    private func enqueueNotification(title: String, body: String, bundleID: String, promptID: String, historyID: UUID) {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = notificationPreview(from: body)
         content.sound = .default
         content.userInfo = [
             "bundleID": bundleID,
-            "promptID": promptID
+            "promptID": promptID,
+            "historyID": historyID.uuidString
         ]
         
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
@@ -100,23 +101,26 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         completionHandler([.banner, .sound])
     }
     
-    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
-        let userInfo = response.notification.request.content.userInfo
-        
-        if let bundleID = userInfo["bundleID"] as? String,
-           let promptID = userInfo["promptID"] as? String {
-            DebugLogger.shared.log("Notification clicked for \(bundleID)|\(promptID).", type: .info)
-            DispatchQueue.main.async {
-                if let appDelegate = NSApplication.shared.delegate as? AppDelegate {
-                    appDelegate.openAssistant(bundleID: bundleID, promptID: promptID)
-                } else {
-                    DebugLogger.shared.log("Notification click ignored because AppDelegate is unavailable.", type: .error)
-                }
-            }
-        } else {
-            DebugLogger.shared.log("Notification click ignored because bundleID or promptID is missing.", type: .error)
+    private var pendingResponse: (bundleID: String, promptID: String, historyID: UUID?)?
+
+    func openPendingResponseIfNeeded() {
+        guard let delegate = AppDelegate.shared, let target = pendingResponse else { return }
+        pendingResponse = nil
+        delegate.openAssistant(bundleID: target.bundleID, promptID: target.promptID, historyID: target.historyID)
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        let info = response.notification.request.content.userInfo
+        guard let bundleID = info["bundleID"] as? String, let promptID = info["promptID"] as? String else {
+            completionHandler()
+            return
         }
-        
-        completionHandler()
+        let historyID = (info["historyID"] as? String).flatMap(UUID.init(uuidString:))
+        DispatchQueue.main.async {
+            self.pendingResponse = (bundleID, promptID, historyID)
+            self.openPendingResponseIfNeeded()
+            completionHandler()
+        }
     }
 }

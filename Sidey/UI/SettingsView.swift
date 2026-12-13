@@ -759,7 +759,7 @@ struct PromptSettingsView: View {
             Button(L("Delete"), role: .destructive) {
                 if let id = promptToDelete {
                     store.allPrompts.removeAll(where: { $0.id == id })
-                    store.savePrompts()
+                    store.savePrompts(allowEmpty: true)
                     if selectedPromptID == id {
                         selectedPromptID = nil
                     }
@@ -934,11 +934,6 @@ struct DataSettingsView: View {
         Form {
             Section {
                 Toggle(L("iCloud Sync"), isOn: $store.isiCloudSyncEnabled)
-                    .onChangeCompatible(of: store.isiCloudSyncEnabled) { enabled in
-                        store.loadPrompts()
-                        store.setupFileWatcher()
-                        if enabled { SyncManager.shared.syncToCloud() }
-                    }
                 Text(L("Sync settings and prompts across your devices using iCloud."))
                     .font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
             } header: { Text(L("iCloud Sync")).font(.headline) }

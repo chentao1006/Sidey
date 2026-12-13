@@ -17,47 +17,29 @@ class SyncManager: ObservableObject {
     }
     
     @objc private func externalChange(notification: Notification) {
-        guard isiCloudSyncEnabled else { return }
-        
-        let changedKeys = notification.userInfo?[NSUbiquitousKeyValueStoreChangedKeysKey] as? [String] ?? []
-        var meaningfulChange = false
-        
-        for key in changedKeys {
-            if keysToSync.contains(key) {
-                let val = kvs.object(forKey: key)
-                UserDefaults.standard.set(val, forKey: key)
-                meaningfulChange = true
-            }
-        }
-        
-        if changedKeys.contains("allPrompts_Sync") {
-            if let data = kvs.data(forKey: "allPrompts_Sync"),
-               let prompts = try? JSONDecoder().decode([Prompt].self, from: data) {
-                DispatchQueue.main.async {
-                    if PromptStore.shared.allPrompts != prompts {
-                        PromptStore.shared.allPrompts = prompts
-                        PromptStore.shared.savePrompts() // This will also write to local file
-                    }
+        // KVS is a legacy recovery source, not a second writer of the assistant file.
+        // In particular, an empty/stale KVS notification must never clear assistants.
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, self.isiCloudSyncEnabled else { return }
+            let changedKeys = notification.userInfo?[NSUbiquitousKeyValueStoreChangedKeysKey] as? [String] ?? []
+            for key in changedKeys where self.keysToSync.contains(key) {
+                if let value = self.kvs.object(forKey: key) {
+                    UserDefaults.standard.set(value, forKey: key)
                 }
             }
-            meaningfulChange = true
-        }
-        
-        if meaningfulChange {
-            PromptStore.shared.savePrompts()
-            DispatchQueue.main.async {
-                self.lastSyncTime = Date()
-                self.lastSyncStatus = "Cloud -> Local"
+            if changedKeys.contains("allPrompts_Sync") {
+                PromptStore.shared.recoverLegacyCloudCopy(self.kvs.data(forKey: "allPrompts_Sync"))
+            }
+            PromptStore.shared.loadPrompts()
+            if changedKeys.contains("hotKeyKeyCode") || changedKeys.contains("hotKeyModifiers") {
+                HotKeyManager.shared.registerHotkey()
             }
         }
-        
-        // Handle special logic after sync (like hotkey registration)
-        if changedKeys.contains("hotKeyKeyCode") || changedKeys.contains("hotKeyModifiers") {
-            HotKeyManager.shared.registerHotkey()
-        }
     }
-    
+
     func syncToCloud() {
+        // Persist settings locally even while cloud sync is disabled/offline.
+        PromptStore.shared.savePrompts()
         guard isiCloudSyncEnabled else { return }
         
         for key in keysToSync {
@@ -67,64 +49,10 @@ class SyncManager: ObservableObject {
         }
         kvs.synchronize()
         
-        // Also update the external sync file if enabled
-        PromptStore.shared.savePrompts()
-        
         DispatchQueue.main.async {
             self.lastSyncTime = Date()
             self.lastSyncStatus = "Local -> Cloud"
         }
     }
     
-    // Sync current prompts to cloud as well
-    func syncPromptsToCloud(prompts: [Prompt]) {
-        guard isiCloudSyncEnabled else { return }
-        
-        do {
-            let data = try JSONEncoder().encode(prompts)
-            if data.count < 100 * 1024 { // 100KB limit per key in KVS
-                kvs.set(data, forKey: "allPrompts_Sync")
-                kvs.synchronize()
-                
-                DispatchQueue.main.async {
-                    self.lastSyncTime = Date()
-                    self.lastSyncStatus = "Prompts -> Cloud"
-                }
-            } else {
-                self.lastSyncStatus = "Error: Data too large"
-            }
-        } catch {
-            print("Failed to sync prompts to cloud: \(error)")
-            self.lastSyncStatus = "Error: Sync failed"
-        }
-    }
-    
-    func loadPromptsFromCloud() -> [Prompt]? {
-        guard isiCloudSyncEnabled else { return nil }
-        
-        kvs.synchronize() // Force sync to fetch latest data before reading
-        
-        guard let data = kvs.data(forKey: "allPrompts_Sync") else {
-            DispatchQueue.main.async {
-                self.lastSyncTime = Date()
-                self.lastSyncStatus = "No Prompts in Cloud"
-            }
-            return nil
-        }
-        
-        do {
-            let prompts = try JSONDecoder().decode([Prompt].self, from: data)
-            DispatchQueue.main.async {
-                self.lastSyncTime = Date()
-                self.lastSyncStatus = "Prompts <- Cloud"
-            }
-            return prompts
-        } catch {
-            DispatchQueue.main.async {
-                self.lastSyncTime = Date()
-                self.lastSyncStatus = "Error: Invalid Data"
-            }
-            return nil
-        }
-    }
 }

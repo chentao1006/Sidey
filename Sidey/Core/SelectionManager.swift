@@ -4,27 +4,49 @@ import ApplicationServices
 class SelectionManager {
     static let shared = SelectionManager()
 
-    func getSelectedText(from app: NSRunningApplication? = nil, allowClipboardFallback: Bool = true) -> String? {
+    // Serialize clipboard fallback and discard superseded reads before updating the UI.
+    private let queue: OperationQueue = {
+        let queue = OperationQueue()
+        queue.maxConcurrentOperationCount = 1
+        queue.qualityOfService = .userInitiated
+        return queue
+    }()
+    private var pending: BlockOperation?
+
+    func cancelCapture() {
+        pending?.cancel()
+        pending = nil
+    }
+
+    func capture(from app: NSRunningApplication, allowClipboardFallback: Bool,
+                 includeBounds: Bool = false, completion: @escaping (String?, CGRect?) -> Void) {
+        cancelCapture()
+        let operation = BlockOperation()
+        pending = operation
+        operation.addExecutionBlock { [weak operation] in
+            guard let operation, !operation.isCancelled else { return }
+            let text = self.getSelectedText(from: app, allowClipboardFallback: allowClipboardFallback,
+                                            operation: operation)
+            guard !operation.isCancelled else { return }
+            let bounds = includeBounds && text != nil ? self.getSelectedTextBounds(for: app) : nil
+            DispatchQueue.main.async {
+                guard self.pending === operation, !operation.isCancelled else { return }
+                self.pending = nil
+                completion(text, bounds)
+            }
+        }
+        queue.addOperation(operation)
+    }
+
+    private func getSelectedText(from app: NSRunningApplication, allowClipboardFallback: Bool,
+                                 operation: BlockOperation) -> String? {
         #if APPSTORE
         return nil
         #else
-        let currentBundleID = ContextDetector.shared.currentBundleID
-        let targetApp: NSRunningApplication?
-
-        if let app = app {
-            targetApp = app
-        } else {
-            if let trackedApp = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == currentBundleID }) {
-                targetApp = trackedApp
-            } else if let frontmost = NSWorkspace.shared.frontmostApplication,
-                      frontmost.bundleIdentifier != Bundle.main.bundleIdentifier {
-                targetApp = frontmost
-            } else {
-                targetApp = nil
-            }
+        let deadline = ProcessInfo.processInfo.systemUptime + 0.5
+        func expired() -> Bool {
+            operation.isCancelled || ProcessInfo.processInfo.systemUptime >= deadline
         }
-
-        guard let app = targetApp else { return nil }
         let pid = app.processIdentifier
         let bundleID = app.bundleIdentifier ?? ""
 
@@ -37,26 +59,27 @@ class SelectionManager {
         //    PopClip and similar tools rely on this as the primary method.
         if PermissionManager.shared.canUseAccessibility() {
             let appElement = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(appElement, 0.2)
 
             // Try focused element first (fastest path)
             var focusedElement: AnyObject?
             if AXUIElementCopyAttributeValue(appElement, kAXFocusedUIElementAttribute as CFString, &focusedElement) == .success,
                let element = focusedElement {
-                if let text = findSelectedText(in: element as! AXUIElement) { return text }
+                if let text = findSelectedText(in: element as! AXUIElement, expired: expired) { return text }
             }
 
             // Try focused window (catches web views and complex layouts)
             var focusedWindow: AnyObject?
             if AXUIElementCopyAttributeValue(appElement, kAXFocusedWindowAttribute as CFString, &focusedWindow) == .success,
                let window = focusedWindow {
-                if let text = findSelectedText(in: window as! AXUIElement) { return text }
+                if let text = findSelectedText(in: window as! AXUIElement, expired: expired) { return text }
             }
 
             // Try app element root (deep recursive, last AX resort)
-            if let text = findSelectedText(in: appElement) { return text }
+            if let text = findSelectedText(in: appElement, expired: expired) { return text }
         }
 
-        guard allowClipboardFallback else { return nil }
+        guard allowClipboardFallback, !operation.isCancelled else { return nil }
 
         // 3. Cmd+C fallback — for apps that don't expose selection via AX
         //    (e.g. some Electron apps, games, remote desktop clients).
@@ -75,36 +98,21 @@ class SelectionManager {
     // MARK: - Accessibility helpers
 
     /// Tries kAXSelectedText on `element`, then recursively on its children.
-    private func findSelectedText(in element: AXUIElement) -> String? {
-        // Direct attribute check (fastest)
-        for attr in [kAXSelectedTextAttribute as String, "AXSelectedText"] {
-            var value: AnyObject?
-            if AXUIElementCopyAttributeValue(element, attr as CFString, &value) == .success,
-               let text = value as? String, !text.isEmpty {
-                return text
-            }
-        }
-        return findSelectedTextRecursive(in: element, depth: 0)
-    }
-
-    private func findSelectedTextRecursive(in element: AXUIElement, depth: Int) -> String? {
-        if depth > 20 { return nil }
+    private func findSelectedText(in element: AXUIElement, depth: Int = 0,
+                                  expired: () -> Bool) -> String? {
+        guard depth <= 20, !expired() else { return nil }
+        AXUIElementSetMessagingTimeout(element, 0.2)
+        var value: AnyObject?
+        if AXUIElementCopyAttributeValue(element, kAXSelectedTextAttribute as CFString, &value) == .success,
+           let text = value as? String, !text.isEmpty { return text }
 
         var children: AnyObject?
-        guard AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &children) == .success,
-              let childArray = children as? [AXUIElement] else { return nil }
-
-        for child in childArray {
-            for attr in [kAXSelectedTextAttribute as String, "AXSelectedText"] {
-                var value: AnyObject?
-                if AXUIElementCopyAttributeValue(child, attr as CFString, &value) == .success,
-                   let text = value as? String, !text.isEmpty {
-                    return text
-                }
-            }
-            if let deep = findSelectedTextRecursive(in: child, depth: depth + 1) {
-                return deep
-            }
+        guard !expired(),
+              AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &children) == .success,
+              let elements = children as? [AXUIElement] else { return nil }
+        for child in elements {
+            if expired() { break }
+            if let text = findSelectedText(in: child, depth: depth + 1, expired: expired) { return text }
         }
         return nil
     }

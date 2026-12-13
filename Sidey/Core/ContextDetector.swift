@@ -23,7 +23,7 @@ class ContextDetector: ObservableObject {
     @Published var recentApps: [AppContext] = []
     
     @Published var lastClipboardSourceBundleID: String?
-    private var lastPasteboardChangeCount: Int = NSPasteboard.general.changeCount
+    @Published private(set) var lastPasteboardChangeCount: Int = NSPasteboard.general.changeCount
     
     private var timer: Timer?
     
@@ -220,7 +220,7 @@ class SelectionMonitor: ObservableObject {
         let delay = event.clickCount > 1 ? 0.5 : 0.3
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
-            self?.checkSelection(at: endPosition)
+            self?.captureCurrentSelection(isKeyboardTriggered: false, mousePosition: endPosition)
         }
     }
     
@@ -279,7 +279,7 @@ class SelectionMonitor: ObservableObject {
     
     /// Captures selection from the frontmost app.
     /// - Parameter isKeyboardTriggered: If true, uses specialized positioning (AX bounds or last click).
-    private func captureCurrentSelection(isKeyboardTriggered: Bool) {
+    private func captureCurrentSelection(isKeyboardTriggered: Bool, mousePosition: CGPoint? = nil) {
         guard let app = NSWorkspace.shared.frontmostApplication,
               let bundleID = app.bundleIdentifier,
               bundleID != Bundle.main.bundleIdentifier else { return }
@@ -287,79 +287,30 @@ class SelectionMonitor: ObservableObject {
         // Skip apps in blocklist
         if AppBlocklist.isBlockedForSelection(bundleID) { return }
         
-        let allowClipboardFallback = isKeyboardTriggered
-        guard let text = SelectionManager.shared.getSelectedText(from: app, allowClipboardFallback: allowClipboardFallback),
-              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            // No text selected
-            if !isKeyboardTriggered && lastPeriodicCheckText != nil {
-                // If it was selected and now it's not, hide the button? 
-                // Maybe not, give the user time to click the button.
-                lastPeriodicCheckText = nil
-            }
-            return
-        }
-        
-        // Avoid re-processing if the selection hasn't changed (for periodic ticks)
-        if !isKeyboardTriggered && text == lastPeriodicCheckText { return }
-        lastPeriodicCheckText = text
-        
-        // Determine position
-        let position: CGPoint
-        if isKeyboardTriggered {
-            if let selRect = SelectionManager.shared.getSelectedTextBounds(for: app),
-               selRect.width > 1 || selRect.height > 1 {
-                let primaryH = NSScreen.screens.first?.frame.height ?? 0
-                position = CGPoint(x: selRect.maxX, y: primaryH - selRect.maxY)
-            } else if self.lastClickPosition != .zero {
-                position = self.lastClickPosition
-            } else {
-                position = NSEvent.mouseLocation
-            }
-        } else {
-            // Periodic check or Menu check: use AX bounds if possible, else mouse
-            if let selRect = SelectionManager.shared.getSelectedTextBounds(for: app),
-               selRect.width > 1 || selRect.height > 1 {
-                let primaryH = NSScreen.screens.first?.frame.height ?? 0
-                position = CGPoint(x: selRect.maxX, y: primaryH - selRect.maxY)
-            } else {
-                position = NSEvent.mouseLocation
-            }
-        }
-        
-        self.checkSelection(at: position, text: text)
-    }
-    
-    private func checkSelection(at location: CGPoint, text: String? = nil) {
-        guard let app = NSWorkspace.shared.frontmostApplication else { return }
-        let bundleID = app.bundleIdentifier ?? ""
-        
-        // Don't show if Sidey is focused
-        if bundleID == Bundle.main.bundleIdentifier { return }
-        
-        // Skip apps where text selection is irrelevant or impossible
-        if AppBlocklist.isBlockedForSelection(bundleID) { return }
-              
-        let startTime = Date()
-        
-        // If text is already provided (from captureCurrentSelection), use it.
-        // Otherwise, fetch it (for legacy mouse triggers).
-        let capturedText: String
-        if let provided = text {
-            capturedText = provided
-        } else {
-            guard let fetched = SelectionManager.shared.getSelectedText(from: app, allowClipboardFallback: true), !fetched.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                DebugLogger.shared.log("SelectionMonitor: No text found in \(bundleID) (Time: \(String(format: "%.3f", Date().timeIntervalSince(startTime)))s)")
-                self.hideButton()
+        let periodic = !isKeyboardTriggered && mousePosition == nil
+        SelectionManager.shared.capture(from: app, allowClipboardFallback: !periodic,
+                                        includeBounds: mousePosition == nil) { [weak self] text, bounds in
+            guard let self, self.isSelectionCaptureEnabled,
+                  NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier else { return }
+            guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                if periodic { self.lastPeriodicCheckText = nil }
+                if mousePosition != nil { self.hideButton() }
                 return
             }
-            capturedText = fetched
+            if periodic && text == self.lastPeriodicCheckText { return }
+            if mousePosition == nil { self.lastPeriodicCheckText = text }
+
+            var position = mousePosition ?? NSEvent.mouseLocation
+            if let bounds, bounds.width > 1 || bounds.height > 1 {
+                position = CGPoint(x: bounds.maxX, y: (NSScreen.screens.first?.frame.height ?? 0) - bounds.maxY)
+            } else if isKeyboardTriggered && self.lastClickPosition != .zero {
+                position = self.lastClickPosition
+            }
+            self.presentSelection(text, at: position)
         }
-        
-        // Use the target location
-        let targetPosition = location
-        
-        DebugLogger.shared.log("SelectionMonitor: Selection detected in \(bundleID) (At: \(targetPosition), Time: \(String(format: "%.3f", Date().timeIntervalSince(startTime)))s)")
-        
+    }
+
+    private func presentSelection(_ capturedText: String, at targetPosition: CGPoint) {
         // Don't reposition if already showing nearby
         if isShowingButton {
             let distance = sqrt(pow(targetPosition.x - buttonPosition.x, 2) + pow(targetPosition.y - buttonPosition.y, 2))
@@ -369,11 +320,9 @@ class SelectionMonitor: ObservableObject {
             }
         }
         
-        DispatchQueue.main.async {
-            self.currentSelection = capturedText
-            self.buttonPosition = targetPosition
-            self.showButton()
-        }
+        currentSelection = capturedText
+        buttonPosition = targetPosition
+        showButton()
         
         // Auto-hide after 10 seconds
         timer?.invalidate() 

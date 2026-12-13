@@ -110,11 +110,20 @@
 "Send" = "Envoyer";
 "AI Response" = "Réponse";
 "Output will appear here..." = "Output will appear here...";
+"Ask a follow-up" = "Posez une autre question ou précisez…";
+"Enter text" = "Comment puis-je vous aider ?";
 "Thinking..." = "Réflexion...";
 "Stop" = "Arrêter";
 " (Thinking...)" = " (Thinking...)";
 " (New Answer)" = " (New Answer)";
 "Response Completed" = "Response Completed";
+"Clear App History" = "Effacer l’historique";
+"Clear App History Confirmation" = "Effacer toutes les réponses pour %@ ? Cette action est irréversible.";
+"History Delete Failed" = "Impossible de supprimer l’historique. Veuillez réessayer.";
+"Recent History" = "Réponses récentes";
+"No History" = "Aucune réponse pour le moment";
+"Close Window" = "Fermer la fenêtre";
+"Close History Preview" = "Fermer l’aperçu de l’historique";
 "Assistant Response Completed Format" = "Réponse de %@ terminée";
 "Retry" = "Réessayer";
 "Regenerate" = "Régénérer";
@@ -125,13 +134,14 @@
 "Preview" = "Aperçu";
 "Edit" = "Modifier";
 "Undo" = "Annuler";
-"Clear Input" = "Clear Input";
+"Clear Input" = "Effacer la saisie";
 "Delete" = "Supprimer";
 "Cancel" = "Annuler";
 "None" = "Aucun";
-"Back to %@" = "Back to %@";
+"Back to %@" = "Revenir à %@";
 "Send back to App" = "Send to App";
-"Click to expand" = "Click to expand";
+"Expand question" = "Développer la question";
+"Collapse question" = "Réduire la question";
 "No App" = "No App";
 "Current App:" = "Current App:";
 "Refresh Frontmost App" = "Refresh Frontmost App";
@@ -151,7 +161,7 @@
 "Append" = "Append";
 "Dismiss" = "Dismiss";
 "Paste" = "Paste";
-"Clear Clipboard Preview" = "Clear Clipboard Preview";
+"Clear Clipboard Preview" = "Fermer l’aperçu du presse-papiers";
 
 /* Language */
 "Language" = "Langue";

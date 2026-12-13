@@ -1,0 +1,22 @@
+name: Assistant storage regression tests
+
+on:
+  push:
+    paths:
+      - 'Sidey/Core/Prompt*.swift'
+      - 'Sidey/Core/SyncManager.swift'
+      - 'Tests/**'
+      - '.github/workflows/prompt-storage-tests.yml'
+  pull_request:
+    paths:
+      - 'Sidey/Core/Prompt*.swift'
+      - 'Sidey/Core/SyncManager.swift'
+      - 'Tests/**'
+      - '.github/workflows/prompt-storage-tests.yml'
+
+jobs:
+  storage-tests:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash Tests/run-prompt-storage-tests.sh

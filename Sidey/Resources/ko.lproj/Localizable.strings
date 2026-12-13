@@ -110,11 +110,20 @@
 "Send" = "전송";
 "AI Response" = "응답";
 "Output will appear here..." = "Output will appear here...";
+"Ask a follow-up" = "추가 질문이나 내용을 입력하세요…";
+"Enter text" = "무엇을 도와드릴까요?";
 "Thinking..." = "생각 중...";
 "Stop" = "중지";
 " (Thinking...)" = " (Thinking...)";
 " (New Answer)" = " (New Answer)";
 "Response Completed" = "Response Completed";
+"Clear App History" = "기록 삭제";
+"Clear App History Confirmation" = "%@ 앱의 답변 기록을 모두 삭제할까요? 이 작업은 취소할 수 없습니다.";
+"History Delete Failed" = "기록을 삭제하지 못했습니다. 다시 시도해 주세요.";
+"Recent History" = "최근 답변";
+"No History" = "아직 답변이 없습니다";
+"Close Window" = "창 닫기";
+"Close History Preview" = "기록 미리보기 닫기";
 "Assistant Response Completed Format" = "%@ 응답 완료";
 "Retry" = "다시 시도";
 "Regenerate" = "다시 생성";
@@ -125,13 +134,14 @@
 "Preview" = "미리보기";
 "Edit" = "편집";
 "Undo" = "실행 취소";
-"Clear Input" = "Clear Input";
+"Clear Input" = "입력 내용 지우기";
 "Delete" = "삭제";
 "Cancel" = "취소";
 "None" = "없음";
-"Back to %@" = "Back to %@";
+"Back to %@" = "%@(으)로 돌아가기";
 "Send back to App" = "Send to App";
-"Click to expand" = "Click to expand";
+"Expand question" = "질문 펼치기";
+"Collapse question" = "질문 접기";
 "No App" = "No App";
 "Current App:" = "Current App:";
 "Refresh Frontmost App" = "Refresh Frontmost App";
@@ -151,7 +161,7 @@
 "Append" = "Append";
 "Dismiss" = "Dismiss";
 "Paste" = "Paste";
-"Clear Clipboard Preview" = "Clear Clipboard Preview";
+"Clear Clipboard Preview" = "클립보드 미리보기 닫기";
 
 /* Language */
 "Language" = "언어";

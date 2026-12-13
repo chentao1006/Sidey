@@ -47,8 +47,8 @@ struct Attachment: Identifiable, Equatable, Codable {
 }
 
 struct AssistantWindow: View {
-    private let hidesDockingControl: Bool
-    private let showsCloseButton: Bool
+    private let quickApp: ContextDetector.AppContext?
+    private var quickPanel: Bool { quickApp != nil }
     
     @ObservedObject private var contextDetector = ContextDetector.shared
     @ObservedObject private var promptStore = PromptStore.shared
@@ -75,7 +75,9 @@ struct AssistantWindow: View {
     
     @State private var dragStartHeight: Double? = nil
     @State private var liveInputAreaHeight: Double? = nil
-    @State private var window: NSWindow?
+    @State private var regularWindow: NSWindow?
+    private weak var panel: QuickAssistantPanel?
+    private var window: NSWindow? { panel ?? regularWindow }
     @State private var isPopClipInstalled = PopClipIntegration.isPopClipInstalled
     @State private var isPopClipExtensionInstalled = PopClipIntegration.isExtensionInstalled
     
@@ -104,13 +106,403 @@ struct AssistantWindow: View {
     @State private var previewedAttachment: Attachment?
     @State private var showTabSwitchTooltip = false
     
-    init(hidesDockingControl: Bool = false, showsCloseButton: Bool = false) {
-        self.hidesDockingControl = hidesDockingControl
-        self.showsCloseButton = showsCloseButton
+    init(quickApp: ContextDetector.AppContext? = nil, panel: QuickAssistantPanel? = nil) {
+        self.quickApp = quickApp
+        self.panel = panel
     }
-    
-    var body: some View {
-        let currentLocale = appLanguage == "system" ? Locale.current : Locale(identifier: appLanguage)
+
+    @State private var highlightedID: String?
+
+    private var displayedApp: ContextDetector.AppContext {
+        if let quickApp { return quickApp }
+        return liveApp
+    }
+
+    private var liveApp: ContextDetector.AppContext {
+        ContextDetector.AppContext(bundleID: contextDetector.currentBundleID,
+                                   appName: contextDetector.currentAppName,
+                                   appIcon: contextDetector.currentAppIcon)
+    }
+
+    private func stepHighlight(_ delta: Int) {
+        let prompts = promptStore.getPrompts(for: displayedApp.bundleID)
+        guard !prompts.isEmpty else { return }
+        let index = prompts.firstIndex { $0.id == highlightedID } ?? 0
+        highlightedID = prompts[(index + delta + prompts.count) % prompts.count].id
+    }
+
+    @State private var historyPreview: Interaction?
+    @State private var dismissedAnswers: [String: UUID] = [:]
+
+    private var quickResponse: MessageExchange? {
+        if let item = historyPreview {
+            return MessageExchange(id: item.id, userMessage: item.userMessage, aiResponse: item.aiResponse, isExpanded: expandedPreviewID == item.id)
+        }
+        guard let last = currentExchanges.last, dismissedAnswers[currentSessionKey] != last.id else { return nil }
+        return last
+    }
+
+    private func handleQuickEscape() {
+        if let exchange = currentExchanges.last, llmClient.loadingStates[currentSessionKey] == true {
+            stopQuickResponse(exchange)
+        } else if quickResponse != nil {
+            historyPreview = nil
+            dismissedAnswers[currentSessionKey] = currentExchanges.last?.id
+            (window as? QuickAssistantPanel)?.hasResponse = false
+            if let window { AppDelegate.shared.focusAssistantInput(in: window) }
+        } else {
+            if let panel = window as? QuickAssistantPanel { panel.performClose(nil) }
+        }
+    }
+
+    private func historyPrompt(for item: Interaction) -> Prompt? {
+        let prompts = promptStore.getPrompts(for: item.appBundleID)
+        if let id = item.promptID, let match = prompts.first(where: { $0.id == id }) {
+            return match
+        }
+        // Older history records only stored the assistant name and system text.
+        let matches = prompts.filter { $0.name == item.promptName }
+        return matches.first { item.systemPrompt == $0.system || item.systemPrompt.hasPrefix($0.system + "\n\n") } ?? matches.first
+    }
+
+    private func previewHistory(_ item: Interaction) {
+        historyPreview = item
+        highlightedID = historyPrompt(for: item)?.id ?? selectedPrompt?.id ?? promptStore.getPrompts(for: item.appBundleID).first?.id
+        unreadSessions = unreadSessions.filter { promptStates[$0]?.exchanges.last?.id != item.id }
+    }
+
+    private func openPendingHistory() {
+        guard let quickApp, let id = AppDelegate.shared.consumePendingHistoryID(for: quickApp.bundleID),
+              let item = historyStore.interactions.first(where: { $0.id == id && $0.appBundleID == quickApp.bundleID }) else { return }
+        previewHistory(item)
+    }
+
+    @State private var showingHistory = false
+
+    private var historyMenu: some View {
+        Button {
+            showingHistory.toggle()
+        } label: {
+            Image(systemName: "clock.arrow.circlepath")
+                .foregroundStyle(.secondary)
+                .frame(width: 24, height: 24)
+                .contentShape(Rectangle())
+                .accessibilityLabel(L("Recent History"))
+        }
+        .buttonStyle(.plain)
+        .help(L("Recent History"))
+        .overlay(alignment: .topTrailing) {
+            if quickPanel && !unreadSessions.isEmpty {
+                Circle().fill(Color.green).frame(width: 7, height: 7).allowsHitTesting(false)
+            }
+        }
+        .popover(isPresented: $showingHistory, arrowEdge: .bottom) {
+            ResponseHistoryList(app: displayedApp) { item in
+                showingHistory = false
+                if quickPanel {
+                    previewHistory(item)
+                } else {
+                    if let prompt = historyPrompt(for: item) {
+                        switchTo(bundleID: item.appBundleID, prompt: prompt)
+                    }
+                    let exchange = MessageExchange(id: item.id, userMessage: item.userMessage, aiResponse: item.aiResponse)
+                    currentExchanges = [exchange]
+                    promptStates[currentSessionKey] = SessionState(exchanges: [exchange])
+                    userInput = ""
+                    inputWasFilledFromSelection = false
+                }
+            }
+        }
+    }
+
+    private func removeHistory(_ ids: Set<UUID>) {
+        if let preview = historyPreview, ids.contains(preview.id) { historyPreview = nil }
+        currentExchanges.removeAll { ids.contains($0.id) }
+        for key in promptStates.keys {
+            if let last = promptStates[key]?.exchanges.last, ids.contains(last.id) {
+                unreadSessions.remove(key)
+            }
+            promptStates[key]?.exchanges.removeAll { ids.contains($0.id) }
+        }
+        dismissedAnswers = dismissedAnswers.filter { !ids.contains($0.value) }
+    }
+
+    @State private var availableHeight: CGFloat = NSScreen.main?.visibleFrame.height ?? 800
+
+    @State private var clipboardPreview: String?
+    @State private var previewChangeCount: Int?
+    @State private var clearedClipboardVersion: Int?
+
+    private func refreshClipboardPreview() {
+        let board = NSPasteboard.general
+        guard previewChangeCount != board.changeCount else { return }
+        previewChangeCount = board.changeCount
+        clipboardPreview = nil
+        guard clearedClipboardVersion != board.changeCount else { return }
+        guard userInput.isEmpty,
+              board.availableType(from: [NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"),
+                                         NSPasteboard.PasteboardType("org.nspasteboard.TransientType")]) == nil,
+              let text = board.string(forType: .string),
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        clipboardPreview = text
+    }
+
+    private var quickContent: some View {
+        let prompts = promptStore.getPrompts(for: displayedApp.bundleID)
+        let hasPreview = quickResponse == nil && userInput.isEmpty && clipboardPreview != nil
+        let clearTitle = hasPreview ? L("Clear Clipboard Preview") : L("Clear Input")
+        let highlighted = prompts.first { $0.id == highlightedID } ?? prompts.first
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 8) {
+                ZStack(alignment: .leading) {
+                    MacTextEditor(text: $userInput, textToInsert: $textToInsert, sendBehavior: "return",
+                                  onSend: { if let highlighted { quickSend(highlighted) } },
+                                  onTab: { stepHighlight(1) }, onBacktab: { stepHighlight(-1) },
+                                  maximumLines: 5)
+                        .frame(maxWidth: .infinity)
+                        .padding(.trailing, userInput.isEmpty && !hasPreview ? 0 : 26)
+                    if hasPreview, let clipboardPreview {
+                        Label {
+                            Text(verbatim: String(clipboardPreview.prefix(160)).replacingOccurrences(of: "\n", with: " "))
+                                .lineLimit(1)
+                        } icon: {
+                            Image(systemName: "doc.on.clipboard").accessibilityLabel(L("Clipboard"))
+                        }
+                        .foregroundStyle(.secondary)
+                        .padding(.leading, 5)
+                        .padding(.trailing, 26)
+                        .allowsHitTesting(false)
+                    } else if userInput.isEmpty {
+                        Text(L(quickResponse == nil ? "Enter text" : "Ask a follow-up"))
+                            .lineLimit(1)
+                            .foregroundStyle(.tertiary)
+                            .padding(.leading, 5)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if !userInput.isEmpty || hasPreview {
+                        Button {
+                            SelectionManager.shared.cancelCapture()
+                            clipboardPreview = nil
+                            previewChangeCount = NSPasteboard.general.changeCount
+                            if let window {
+                                AppDelegate.shared.focusAssistantInput(in: window)
+                                (window.firstResponder as? NSTextView)?.unmarkText()
+                            }
+                            userInput = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(.secondary)
+                                .frame(width: 20, height: 20)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(clearTitle)
+                        .help(clearTitle)
+                    }
+                }
+                .padding(8)
+                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.22)))
+
+                historyMenu
+                    .frame(height: 36)
+            }
+
+            HStack(spacing: 8) {
+                Menu {
+                    appSwitchItems
+                } label: {
+                    HStack(spacing: 5) {
+                        if let icon = displayedApp.appIcon {
+                            Image(nsImage: icon).resizable().scaledToFit().frame(width: 18, height: 18)
+                        } else {
+                            Image(systemName: "app.fill")
+                        }
+                        Text(displayedApp.appName.isEmpty ? L("No App") : displayedApp.appName)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Image(systemName: "chevron.down").font(.caption2).foregroundStyle(.secondary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .frame(maxWidth: 128, alignment: .leading)
+                .fixedSize(horizontal: true, vertical: false)
+                .help(displayedApp.appName.isEmpty ? L("Recent Apps") : displayedApp.appName)
+                Divider().frame(height: 18)
+                if prompts.isEmpty {
+                    Text(L("No prompts available for this app. Please check prompts.json or select an app with configured prompts."))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    ScrollViewReader { proxy in
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(Array(prompts.enumerated()), id: \.element.id) { index, prompt in
+                                    quickButton(prompt, index: index).id(prompt.id)
+                                }
+                            }
+                        }
+                        .frame(height: 32)
+                        .onAppear { if let highlightedID { proxy.scrollTo(highlightedID) } }
+                        .onChangeCompatible(of: highlightedID) { id in
+                            if let id { proxy.scrollTo(id) }
+                        }
+                    }
+                }
+            }
+
+            if let exchange = quickResponse {
+                if let item = historyPreview {
+                    HStack {
+                        Text(verbatim: "\(item.appName) · \(item.promptName)")
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Spacer()
+                        Button { historyPreview = nil; highlightedID = selectedPrompt?.id } label: {
+                            Label(L("Close History Preview"), systemImage: "xmark")
+                        }
+                        .labelStyle(.iconOnly).buttonStyle(.borderless)
+                        .help(L("Close History Preview"))
+                    }
+                }
+                responseTranscript
+                    .layoutPriority(-1)
+
+                responseActions(exchange)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 6)
+                    .frame(height: 24)
+            }
+        }
+        .padding(QuickAssistantPanel.contentInset)
+        .frame(width: QuickAssistantPanel.initialSize.width)
+        .frame(maxHeight: QuickAssistantPanel.heightLimit(for: availableHeight))
+        .fixedSize(horizontal: false, vertical: true)
+        .background(GeometryReader { geometry in
+            Color.clear.preference(key: PanelHeight.self, value: geometry.size.height)
+        })
+        .onPreferenceChange(PanelHeight.self) { height in
+            DispatchQueue.main.async { (window as? QuickAssistantPanel)?.fit(height: height) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeScreenNotification)) { event in
+            guard let panel = event.object as? QuickAssistantPanel, panel === window else { return }
+            fitQuickPanelToScreen(panel)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
+            guard let panel = window as? QuickAssistantPanel, panel.isVisible else { return }
+            fitQuickPanelToScreen(panel)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .quickPanelEscape)) { event in
+            guard let panel = event.object as? QuickAssistantPanel, panel === window else { return }
+            handleQuickEscape()
+        }
+        .onChangeCompatible(of: quickResponse?.id) { id in
+            (window as? QuickAssistantPanel)?.hasResponse = id != nil
+        }
+        .onChangeCompatible(of: contextDetector.lastPasteboardChangeCount) { _ in
+            if window?.isKeyWindow == true { refreshClipboardPreview() }
+        }
+        .onChangeCompatible(of: userInput) { value in
+            (window as? QuickAssistantPanel)?.hasDraft = !value.isEmpty
+            if !value.isEmpty {
+                clipboardPreview = nil
+                if window?.isKeyWindow == true { SelectionManager.shared.cancelCapture() }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .quickPanelOpened)) { event in
+            guard let panel = event.object as? QuickAssistantPanel, panel === window else { return }
+            if let screen = panel.screen {
+                availableHeight = screen.visibleFrame.height
+            }
+            let bundle = displayedApp.bundleID
+            let prompt = bestPrompt(for: bundle)
+            if currentSessionKey != "\(bundle)|\(prompt?.id ?? "")" {
+                switchTo(bundleID: bundle, prompt: prompt)
+            }
+            highlightedID = historyPreview.flatMap { historyPrompt(for: $0)?.id }
+                ?? (currentExchanges.isEmpty ? promptStore.getPrompts(for: bundle).first?.id : prompt?.id)
+            openPendingHistory()
+            if historyPreview == nil { unreadSessions.remove(currentSessionKey) }
+            consumePendingSelectedTextIfNeeded()
+            previewChangeCount = nil
+            refreshClipboardPreview()
+        }
+    }
+
+    private func fitQuickPanelToScreen(_ panel: QuickAssistantPanel) {
+        guard let screen = panel.screen else { return }
+        availableHeight = screen.visibleFrame.height
+        panel.fit(height: panel.frame.height)
+    }
+
+    private struct PanelHeight: PreferenceKey {
+        static let defaultValue: CGFloat = 0
+        static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+    }
+
+    @ViewBuilder
+    private func quickButton(_ prompt: Prompt, index: Int) -> some View {
+        let active = highlightedID == prompt.id
+        let digit = index < 10 ? String((index + 1) % 10) : nil
+        let button = Button { quickSend(prompt) } label: {
+            HStack(spacing: 7) {
+                Text(prompt.name).lineLimit(1).frame(maxWidth: 160)
+                if let digit {
+                    Text(verbatim: "⌘" + digit).font(.caption2).opacity(0.78)
+                }
+            }
+            .padding(.horizontal, 11)
+            .frame(height: 30)
+            .foregroundColor(active ? .white : .primary)
+            .background(active ? Color.accentColor : Color.secondary.opacity(0.12),
+                        in: RoundedRectangle(cornerRadius: 7))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(prompt.system)
+        .accessibilityAddTraits(active ? .isSelected : [])
+        if let digit {
+            button.keyboardShortcut(KeyEquivalent(Character(digit)), modifiers: .command)
+        } else {
+            button
+        }
+    }
+
+    private func quickSend(_ prompt: Prompt) {
+        let source = userInput.isEmpty && quickResponse == nil ? (clipboardPreview ?? "") : userInput
+        let message = source.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !message.isEmpty else {
+            highlightedID = prompt.id
+            if let panel { AppDelegate.shared.focusAssistantInput(in: panel) }
+            return
+        }
+        let bundle = displayedApp.bundleID
+        guard llmClient.loadingStates["\(bundle)|\(prompt.id)"] != true else { return }
+        SelectionManager.shared.cancelCapture()
+        if userInput.isEmpty { userInput = source }
+        if selectedPrompt?.id != prompt.id { switchTo(bundleID: bundle, prompt: prompt) }
+        highlightedID = prompt.id
+        if let preview = historyPreview {
+            if let index = currentExchanges.firstIndex(where: { $0.id == preview.id }) {
+                currentExchanges = Array(currentExchanges.prefix(through: index))
+            } else {
+                currentExchanges = [MessageExchange(id: preview.id, userMessage: preview.userMessage, aiResponse: preview.aiResponse)]
+            }
+        } else if dismissedAnswers[currentSessionKey] != nil {
+            currentExchanges.removeAll()
+        }
+        dismissedAnswers[currentSessionKey] = nil
+        clipboardPreview = nil
+        performSend(messageToSend: message, prompt: prompt, submittedInput: source)
+    }
+
+    private var regularContent: some View {
         ZStack(alignment: .bottom) {
             VStack(spacing: 10) {
                 if isPopClipInstalled && !isPopClipExtensionInstalled && !hasDismissedPopClipTip {
@@ -167,48 +559,62 @@ struct AssistantWindow: View {
                 responseArea
             }
             .padding()
+
+        }
+        .frame(minWidth: 300, idealWidth: 300, minHeight: 520, idealHeight: 520)
+    }
+
+    var body: some View {
+        let currentLocale = appLanguage == "system" ? Locale.current : Locale(identifier: appLanguage)
+        Group {
+            if quickPanel { quickContent } else { regularContent }
         }
         .environment(\.locale, currentLocale)
         .id(appLanguage)
-        .frame(minWidth: 300, idealWidth: 300, minHeight: 520, idealHeight: 520)
         .background(Color(NSColor.windowBackgroundColor))
-        .background(WindowAccessor(window: $window))
+        .background {
+            if !quickPanel { WindowAccessor(window: $regularWindow) }
+        }
 
+        .onReceive(historyStore.removed, perform: removeHistory)
         .onChangeCompatible(of: alwaysOnTop) { newValue in
-            window?.level = newValue ? .floating : .normal
-            (window as? NSPanel)?.hidesOnDeactivate = !newValue
-            AppDelegate.shared.updateMenuBarAssistantPopoverBehavior()
+            window?.level = quickPanel || newValue ? .floating : .normal
         }
         .onChangeCompatible(of: windowOpacity) { newValue in
             window?.alphaValue = CGFloat(newValue)
         }
         .onChangeCompatible(of: window) { newWindow in
             if let w = newWindow {
-                w.level = alwaysOnTop ? .floating : .normal
+                w.level = quickPanel || alwaysOnTop ? .floating : .normal
                 w.alphaValue = CGFloat(windowOpacity)
-                (w as? NSPanel)?.hidesOnDeactivate = !alwaysOnTop
             }
         }
         // Automatically select the first available prompt on context change
         .onChangeCompatible(of: contextDetector.currentBundleID) { newValue in
+            guard !quickPanel else { return }
             let targetPrompt = bestPrompt(for: newValue)
             switchTo(bundleID: newValue, prompt: targetPrompt)
         }
         .onChangeCompatible(of: promptStore.allPrompts) { _ in
             syncSelectedPromptWithStore()
+            if quickPanel { highlightedID = historyPreview.flatMap { historyPrompt(for: $0)?.id } ?? selectedPrompt?.id }
         }
         .onAppear {
+            panel?.alphaValue = CGFloat(windowOpacity)
+            panel?.hasDraft = !userInput.isEmpty
             contextDetector.refresh()
-            let targetPrompt = bestPrompt(for: contextDetector.currentBundleID)
-            switchTo(bundleID: contextDetector.currentBundleID, prompt: targetPrompt)
+            let bundle = displayedApp.bundleID
+            switchTo(bundleID: bundle, prompt: bestPrompt(for: bundle))
             refreshContext()
             
             DispatchQueue.main.async {
+                if quickPanel && window?.isVisible == true { refreshClipboardPreview() }
+                openPendingHistory()
                 consumePendingAssistantSwitchIfNeeded(source: "onAppear")
                 consumePendingSelectedTextIfNeeded()
             }
             
-            if !hasDismissedTabSwitchTip {
+            if !quickPanel && !hasDismissedTabSwitchTip {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
                     withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
                         showTabSwitchTooltip = true
@@ -221,6 +627,7 @@ struct AssistantWindow: View {
             isPopClipExtensionInstalled = PopClipIntegration.isExtensionInstalled
             contextDetector.refresh()
             
+            guard !quickPanel else { return }
             let availablePrompts = promptStore.getPrompts(for: contextDetector.currentBundleID)
             if selectedPrompt == nil || !availablePrompts.contains(where: { $0.id == selectedPrompt?.id }) {
                 let targetPrompt = bestPrompt(for: contextDetector.currentBundleID)
@@ -238,9 +645,10 @@ struct AssistantWindow: View {
         }
         #if !APPSTORE
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("SideySendSelectionToAssistant"))) { notification in
+            guard !quickPanel else { return }
             if let selection = notification.object as? String {
                 AppDelegate.shared.queueSelectedTextForAssistant(selection)
-                AppDelegate.shared.showAssistant(positionInputAtMouse: true)
+                AppDelegate.shared.showAssistant(placement: .cursor)
                 DispatchQueue.main.async {
                     consumePendingSelectedTextIfNeeded()
                 }
@@ -256,7 +664,8 @@ struct AssistantWindow: View {
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("CXAISwitchSession"))) { notification in
             if let userInfo = notification.userInfo,
                let targetBundleID = userInfo["bundleID"] as? String,
-               let targetPromptID = userInfo["promptID"] as? String {
+               let targetPromptID = userInfo["promptID"] as? String,
+               acceptsSession(for: targetBundleID) {
                 handleAssistantSwitch(bundleID: targetBundleID, promptID: targetPromptID, source: "notification")
             }
         }
@@ -266,11 +675,15 @@ struct AssistantWindow: View {
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("SideyDirectSend"))) { notification in
             if let userInfo = notification.userInfo,
                let targetBundleID = userInfo["bundleID"] as? String,
-               let targetPromptID = userInfo["promptID"] as? String {
+               let targetPromptID = userInfo["promptID"] as? String,
+               acceptsSession(for: targetBundleID) {
                 
                 let availablePrompts = promptStore.getPrompts(for: targetBundleID)
                 if let prompt = availablePrompts.first(where: { $0.id == targetPromptID }) {
-                    // Update detector so it matches visually
+                    if quickPanel {
+                        switchTo(bundleID: targetBundleID, prompt: prompt)
+                        return
+                    }
                     contextDetector.currentBundleID = targetBundleID
                     if let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == targetBundleID }) {
                         contextDetector.currentAppName = app.localizedName ?? targetBundleID
@@ -468,19 +881,45 @@ struct AssistantWindow: View {
     // MARK: - Subviews
     
     @ViewBuilder
+    private var appSwitchItems: some View {
+        Text(L("Recent Apps"))
+        let recent = filteredRecentApps
+        if recent.isEmpty {
+            Text(L("No Recent Apps"))
+        } else {
+            ForEach(recent) { appCtx in
+                Button {
+                    activateOrOpenApp(bundleID: appCtx.bundleID)
+                } label: {
+                    let suffix = hasUnreadFor(bundleID: appCtx.bundleID) ? L(" (New Answer)") : (hasLoadingFor(bundleID: appCtx.bundleID) ? L(" (Thinking...)") : "")
+                    Text(appCtx.appName + suffix)
+                }
+            }
+        }
+
+        Divider()
+        Text(L("Running Apps"))
+        let running = filteredRunningApps
+        if running.isEmpty {
+            Text(L("No Running Apps"))
+        } else {
+            ForEach(running, id: \.bundleIdentifier) { app in
+                Button {
+                    if let bundleID = app.bundleIdentifier {
+                        activateOrOpenApp(bundleID: bundleID)
+                    }
+                } label: {
+                    let suffix = hasUnreadFor(bundleID: app.bundleIdentifier) ? L(" (New Answer)") : (hasLoadingFor(bundleID: app.bundleIdentifier) ? L(" (Thinking...)") : "")
+                    let name = app.localizedName ?? (app.bundleIdentifier ?? "Unknown")
+                    Text(name + suffix)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
     private var appContextHeader: some View {
         HStack(spacing: 8) {
-            if showsCloseButton {
-                Button {
-                    AppDelegate.shared.closeCursorAssistantPanel(returnFocus: true)
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundColor(.red)
-                }
-                .buttonStyle(.plain)
-                .help("Close")
-            }
-
             Button(action: {
                 if !contextDetector.currentBundleID.isEmpty {
                     activateOrOpenApp(bundleID: contextDetector.currentBundleID)
@@ -509,56 +948,22 @@ struct AssistantWindow: View {
             .buttonStyle(.plain)
             .help(contextDetector.currentAppName.isEmpty ? "" : L("Back to App"))
             
-            if !hidesDockingControl {
-                Button {
-                    dockingManager.isAdsorptionEnabled.toggle()
-                } label: {
-                    Image(systemName: "dock.arrow.down.rectangle")
-                        .rotationEffect(.degrees(90))
-                        .foregroundColor(dockingManager.isAdsorptionEnabled ? .accentColor : .secondary)
-                        .font(.system(size: 14, weight: .bold))
-                }
-                .buttonStyle(.plain)
-                .help(dockingManager.isAdsorptionEnabled ? L("Disable Docking") : L("Enable Docking"))
+            Button {
+                dockingManager.isAdsorptionEnabled.toggle()
+            } label: {
+                Image(systemName: "dock.arrow.down.rectangle")
+                    .rotationEffect(.degrees(90))
+                    .foregroundColor(dockingManager.isAdsorptionEnabled ? .accentColor : .secondary)
+                    .font(.system(size: 14, weight: .bold))
             }
+            .buttonStyle(.plain)
+            .help(dockingManager.isAdsorptionEnabled ? L("Disable Docking") : L("Enable Docking"))
             
             Spacer()
             
             ZStack(alignment: .topTrailing) {
                 Menu {
-                        Text(L("Recent Apps"))
-                        let recent = filteredRecentApps
-                        if recent.isEmpty {
-                            Text(L("No Recent Apps"))
-                        } else {
-                            ForEach(recent) { appCtx in
-                                Button {
-                                    activateOrOpenApp(bundleID: appCtx.bundleID)
-                                } label: {
-                                    let suffix = hasUnreadFor(bundleID: appCtx.bundleID) ? L(" (New Answer)") : (hasLoadingFor(bundleID: appCtx.bundleID) ? L(" (Thinking...)") : "")
-                                    Text(appCtx.appName + suffix)
-                                }
-                            }
-                        }
-                        
-                        Divider()
-                        Text(L("Running Apps"))
-                        let running = filteredRunningApps
-                        if running.isEmpty {
-                            Text(L("No Running Apps"))
-                        } else {
-                            ForEach(running, id: \.bundleIdentifier) { app in
-                                Button {
-                                    if let bundleID = app.bundleIdentifier {
-                                        activateOrOpenApp(bundleID: bundleID)
-                                    }
-                                } label: {
-                                    let suffix = hasUnreadFor(bundleID: app.bundleIdentifier) ? L(" (New Answer)") : (hasLoadingFor(bundleID: app.bundleIdentifier) ? L(" (Thinking...)") : "")
-                                    let name = app.localizedName ?? (app.bundleIdentifier ?? "Unknown")
-                                    Text(name + suffix)
-                                }
-                            }
-                        }
+                    appSwitchItems
                 } label: {
                     Image(systemName: "arrow.right.arrow.left")
                 }
@@ -869,176 +1274,226 @@ struct AssistantWindow: View {
         return attachment.content
     }
     
-    @ViewBuilder
-    private var historyMenu: some View {
-        Menu {
-            let history = historyStore.interactions.filter { $0.appBundleID == contextDetector.currentBundleID && $0.promptName == selectedPrompt?.name }.prefix(5)
-            if history.isEmpty {
-                Text(L("No History"))
-            } else {
-                ForEach(Array(history)) { interaction in
-                    Button(action: {
-                        if let prompt = promptStore.allPrompts.first(where: { $0.name == interaction.promptName }) {
-                            self.switchTo(bundleID: contextDetector.currentBundleID, prompt: prompt)
-                        }
-                        self.userInput = ""
-                        self.inputWasFilledFromSelection = false
-                        let exchange = MessageExchange(id: UUID(), userMessage: interaction.userMessage, aiResponse: interaction.aiResponse)
-                        self.currentExchanges = [exchange]
-                        self.promptStates[self.currentSessionKey] = SessionState(exchanges: [exchange])
-                    }) {
-                        Text(interaction.userMessage.prefix(30) + (interaction.userMessage.count > 30 ? "..." : ""))
-                    }
-                }
-            }
-        } label: {
-            Image(systemName: "clock.arrow.circlepath")
-                .foregroundColor(.secondary)
+    @State private var transcriptHeight: CGFloat = 100
+    @State private var expandedPreviewID: UUID?
+
+    private func toggleQuestion(_ id: UUID) {
+        if historyPreview != nil {
+            expandedPreviewID = expandedPreviewID == id ? nil : id
+        } else if let index = currentExchanges.firstIndex(where: { $0.id == id }) {
+            currentExchanges[index].isExpanded.toggle()
         }
-        .menuStyle(BorderlessButtonMenuStyle())
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help(L("Recent History"))
     }
-    
-    @ViewBuilder
-    private var responseArea: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            
-            ZStack {
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 12) {
-                            ForEach($currentExchanges) { $exchange in
-                                VStack(alignment: .leading, spacing: 12) {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(exchange.isExpanded ? exchange.userMessage : cleanPreview(exchange.userMessage))
-                                            .font(.subheadline)
-                                            .lineLimit(exchange.isExpanded ? nil : 3)
-                                            .padding(10)
-                                            .background(Color.accentColor.opacity(0.1))
-                                            .cornerRadius(8)
-                                            .fixedSize(horizontal: false, vertical: true)
-                                            .onTapGesture {
-                                                withAnimation {
-                                                    exchange.isExpanded.toggle()
-                                                }
-                                            }
-                                        
-                                        if !exchange.isExpanded && (exchange.userMessage.count > 100 || exchange.userMessage.contains("\n")) {
-                                            Text(L("Click to expand"))
-                                                .font(.caption2)
-                                                .foregroundColor(.accentColor)
-                                                .padding(.leading, 10)
-                                                .onTapGesture {
-                                                    withAnimation {
-                                                        exchange.isExpanded.toggle()
-                                                    }
-                                                }
+
+    private var responseTranscript: some View {
+        let exchanges = historyPreview == nil ? currentExchanges : [quickResponse].compactMap { $0 }
+        let viewportHeight = quickPanel ? min(transcriptHeight, floor(availableHeight * 0.6)) : nil
+        return ZStack {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(exchanges) { exchange in
+                            VStack(alignment: .leading, spacing: 12) {
+                                HStack(alignment: .bottom, spacing: 6) {
+                                    Text(exchange.isExpanded ? exchange.userMessage : cleanPreview(exchange.userMessage))
+                                        .font(.subheadline)
+                                        .lineLimit(exchange.isExpanded ? nil : 3)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .onTapGesture {
+                                            withAnimation { toggleQuestion(exchange.id) }
                                         }
-                                    }
-                                    .padding(.horizontal)
-                                    .padding(.top, 12)
-                                    
-                                    VStack(alignment: .leading, spacing: 0) {
-                                        Color.clear.frame(height: 0).id(exchange.id.uuidString + "_top")
-                                        AssistantResponseContent(response: exchange.aiResponse)
+
+                                    if exchange.userMessage.count > 100 || exchange.userMessage.contains("\n") {
+                                        let title = L(exchange.isExpanded ? "Collapse question" : "Expand question")
+                                        Button {
+                                            withAnimation { toggleQuestion(exchange.id) }
+                                        } label: {
+                                            Label(title, systemImage: exchange.isExpanded ? "chevron.up" : "chevron.down")
+                                                .labelStyle(.iconOnly)
+                                                .font(.caption.weight(.semibold))
+                                                .frame(width: 20, height: 20)
+                                                .contentShape(Rectangle())
+                                        }
+                                        .buttonStyle(.plain)
+                                        .foregroundStyle(.secondary)
+                                        .help(title)
                                     }
                                 }
+                                .padding(10)
+                                .background(Color.accentColor.opacity(0.1))
+                                .cornerRadius(8)
+                                .padding(.horizontal)
+                                .padding(.top, 12)
+
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Color.clear.frame(height: 0).id(exchange.id.uuidString + "_top")
+                                    AssistantResponseContent(response: exchange.aiResponse)
+                                }
                             }
-                            
-                            if currentExchanges.isEmpty {
-                                Text(L("Output will appear here..."))
-                                    .padding()
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            
-                            Color.clear
-                                .frame(height: 1)
-                                .id("bottom_anchor")
                         }
+
+                        if exchanges.isEmpty {
+                            Text(L("Output will appear here..."))
+                                .padding()
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+
+                        Color.clear
+                            .frame(height: 1)
+                            .id("bottom_anchor")
                     }
-                    .onChangeCompatible(of: currentExchanges) { newValue in
-                        if let last = newValue.last, last.aiResponse == "Thinking..." {
+                    .onGeometryChange(for: CGFloat.self) { geometry in
+                        ceil(geometry.size.height)
+                    } action: { height in
+                        if quickPanel, height > 0 { transcriptHeight = height }
+                    }
+                }
+                .onChangeCompatible(of: exchanges) { newValue in
+                    if let last = newValue.last, last.aiResponse == "Thinking..." {
+                        proxy.scrollTo("bottom_anchor", anchor: .bottom)
+                    }
+                }
+                .onChangeCompatible(of: currentSessionKey) { _ in
+                    // When switching sessions/prompts, scroll to the top of the last exchange (answer)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { // Increase delay to ensure render
+                        if let lastID = exchanges.last?.id {
+                            withAnimation(.easeInOut(duration: 0.6)) {
+                                proxy.scrollTo(lastID.uuidString + "_top", anchor: .top)
+                            }
+                        } else {
                             proxy.scrollTo("bottom_anchor", anchor: .bottom)
                         }
                     }
-                    .onChangeCompatible(of: currentSessionKey) { _ in
-                        // When switching sessions/prompts, scroll to the top of the last exchange (answer)
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { // Increase delay to ensure render
-                            if let lastID = currentExchanges.last?.id {
-                                withAnimation(.easeInOut(duration: 0.6)) {
-                                    proxy.scrollTo(lastID.uuidString + "_top", anchor: .top)
-                                }
-                            } else {
-                                proxy.scrollTo("bottom_anchor", anchor: .bottom)
+                }
+                .onChangeCompatible(of: lastFinishedExchangeID) { lastID in
+                    if let lastID, exchanges.last?.id == lastID {
+                        // Finished an answer, scroll to its top
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                            withAnimation(.easeInOut(duration: 0.6)) {
+                                proxy.scrollTo(lastID.uuidString + "_top", anchor: .top)
                             }
-                        }
-                    }
-                    .onChangeCompatible(of: llmClient.loadingStates[currentSessionKey]) { isLoading in
-                        if isLoading == false, let lastID = lastFinishedExchangeID {
-                            // Finished an answer, scroll to its top
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                                withAnimation(.easeInOut(duration: 0.6)) {
-                                    proxy.scrollTo(lastID.uuidString + "_top", anchor: .top)
-                                }
-                                // Reset after scroll
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
-                                    self.lastFinishedExchangeID = nil
-                                }
+                            // Reset after scroll
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+                                if lastFinishedExchangeID == lastID { lastFinishedExchangeID = nil }
                             }
                         }
                     }
                 }
             }
-            .background(Color(NSColor.textBackgroundColor))
-            .cornerRadius(8)
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(Color.secondary.opacity(0.3), lineWidth: 1)
+        }
+        .frame(minHeight: quickPanel ? 0 : nil, idealHeight: viewportHeight, maxHeight: viewportHeight)
+    }
+
+    private var responseArea: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            responseTranscript
+                .background(Color(NSColor.textBackgroundColor))
+                .cornerRadius(8)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(Color.secondary.opacity(0.3), lineWidth: 1)
                 )
-            
+
             // Action Buttons
             if let lastExchange = currentExchanges.last, lastExchange.aiResponse != "Thinking..." {
-                HStack(spacing: 8) {
-                    Button(action: {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(lastExchange.aiResponse, forType: .string)
-                        copied = true
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                            copied = false
-                        }
-                    }) {
-                        Label(copied ? L("Copied!") : L("Copy"), systemImage: copied ? "checkmark" : "doc.on.doc")
-                    }
-                    .help(L("Copy"))
-                    
-                    Button(action: {
-                        retryLastExchange(style: nil)
-                    }) {
-                        Label(L("Retry"), systemImage: "arrow.clockwise")
-                    }
-                    .help(L("Retry"))
-                    
-                    if !contextDetector.currentBundleID.isEmpty {
-                        Button(action: {
-                            if let app = NSRunningApplication.runningApplications(withBundleIdentifier: contextDetector.currentBundleID).first {
-                                app.activate(options: .activateIgnoringOtherApps)
-                            }
-                        }) {
-                            Label(String(format: L("Back to %@"), contextDetector.currentAppName.isEmpty ? L("App") : contextDetector.currentAppName), systemImage: "arrow.uturn.backward")
-                        }
-                        .help(String(format: L("Back to %@"), contextDetector.currentAppName.isEmpty ? L("App") : contextDetector.currentAppName))
-                    }
-                    
-                    Spacer()
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                responseActions(lastExchange)
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
             }
         }
     }
-    
+
+    private func responseActions(_ exchange: MessageExchange) -> some View {
+        let loading = llmClient.loadingStates[currentSessionKey] == true
+        let hasContent = exchange.aiResponse != "Thinking..." && !exchange.aiResponse.isEmpty
+        return HStack(spacing: quickPanel ? 14 : 8) {
+            if !quickPanel || hasContent {
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(exchange.aiResponse, forType: .string)
+                    copied = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copied = false }
+                } label: {
+                    Label(copied ? L("Copied!") : L("Copy"), systemImage: copied ? "checkmark" : "doc.on.doc")
+                }
+                .help(copied ? L("Copied!") : L("Copy"))
+            }
+
+            if historyPreview == nil && quickPanel && loading {
+                Button {
+                    stopQuickResponse(exchange)
+                } label: {
+                    Label(L("Stop"), systemImage: "stop.circle")
+                }
+                .help(L("Stop"))
+            } else if historyPreview == nil {
+                Button {
+                    retryLastExchange()
+                } label: {
+                    Label(L("Retry"), systemImage: "arrow.clockwise")
+                }
+                .help(L("Retry"))
+            }
+
+            if !quickPanel && !contextDetector.currentBundleID.isEmpty {
+                let name = contextDetector.currentAppName.isEmpty ? L("App") : contextDetector.currentAppName
+                let title = String(format: L("Back to %@"), name)
+                Button {
+                    let bundle = contextDetector.currentBundleID
+                    NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first?
+                        .activate(options: .activateIgnoringOtherApps)
+                } label: {
+                    Label(title, systemImage: "arrow.uturn.backward")
+                }
+                .help(title)
+            }
+            Spacer()
+            if quickPanel {
+                Button(action: clearAndCloseQuickPanel) {
+                    Label(L("Close Window"), systemImage: "xmark.circle")
+                        .font(.system(size: 18))
+                        .frame(width: 24, height: 24, alignment: .bottomTrailing)
+                        .contentShape(Rectangle())
+                }
+                .help(L("Close Window"))
+            }
+        }
+    }
+
+    private func clearAndCloseQuickPanel() {
+        guard let panel, let quickApp else { return }
+        for key in promptStates.keys {
+            llmClient.stopRequest(sessionKey: key)
+        }
+        AppDelegate.shared.discardQuickSession(for: quickApp.bundleID)
+        (panel.firstResponder as? NSTextView)?.unmarkText()
+        userInput = ""
+        textToInsert = nil
+        clipboardPreview = nil
+        clearedClipboardVersion = NSPasteboard.general.changeCount
+        historyPreview = nil
+        currentExchanges.removeAll()
+        promptStates.removeAll()
+        dismissedAnswers.removeAll()
+        unreadSessions.removeAll()
+        lastPromptIDPerApp.removeAll()
+        lastFinishedExchangeID = nil
+        copied = false
+        panel.hasDraft = false
+        panel.hasResponse = false
+        AppDelegate.shared.closeQuickAssistantPanel(panel, returnFocus: false)
+    }
+
+    private func stopQuickResponse(_ exchange: MessageExchange) {
+        llmClient.stopRequest(sessionKey: currentSessionKey)
+        if exchange.aiResponse == "Thinking..." || exchange.aiResponse.isEmpty {
+            currentExchanges.removeLast()
+        }
+        let state = SessionState(exchanges: currentExchanges)
+        promptStates[currentSessionKey] = state
+        AssistantSessionCoordinator.shared.save(state, for: currentSessionKey)
+    }
+
     private func retryLastExchange(style: ResponseStyle? = nil) {
         guard let prompt = selectedPrompt, !currentExchanges.isEmpty else { return }
         
@@ -1048,7 +1503,6 @@ struct AssistantWindow: View {
         // Remove the last exchange to "retry" it
         currentExchanges.removeLast()
         
-        // Call performSend (abstracted from sendMessage)
         performSend(messageToSend: lastUserMessage, prompt: prompt, style: style)
     }
     
@@ -1076,16 +1530,22 @@ struct AssistantWindow: View {
         }
     }
     
-    private func performSend(messageToSend: String, prompt: Prompt, style: ResponseStyle? = nil) {
+    private func performSend(messageToSend: String, prompt: Prompt, style: ResponseStyle? = nil, submittedInput: String? = nil) {
         let newExchangeID = UUID()
         let newExchange = MessageExchange(id: newExchangeID, userMessage: messageToSend, aiResponse: "Thinking...")
         self.currentExchanges.append(newExchange)
-        self.lastSentMessage = self.userInput // Save before clearing
-        self.userInput = ""
-        self.inputWasFilledFromSelection = false
+        if quickPanel {
+            (window as? QuickAssistantPanel)?.hasResponse = true
+            copied = false
+            historyPreview = nil
+        } else {
+            lastSentMessage = userInput
+            userInput = ""
+            inputWasFilledFromSelection = false
+        }
         
-        let currentBundleID = contextDetector.currentBundleID
-        let currentAppName = contextDetector.currentAppName
+        let currentBundleID = displayedApp.bundleID
+        let currentAppName = displayedApp.appName
         let promptName = prompt.name
         var systemPrompt = prompt.system
         
@@ -1095,7 +1555,9 @@ struct AssistantWindow: View {
         let promptID = prompt.id
         
         let sessionKey = self.currentSessionKey
-        promptStates[sessionKey] = SessionState(exchanges: currentExchanges)
+        let state = SessionState(exchanges: currentExchanges)
+        promptStates[sessionKey] = state
+        AssistantSessionCoordinator.shared.save(state, for: sessionKey)
         
         // Include only the requested number of prior exchanges; -1 means unlimited.
         let priorExchanges = currentExchanges.dropLast()
@@ -1130,23 +1592,46 @@ struct AssistantWindow: View {
                 }
             }
         }) { response in
+            // A completion already queued before Close must not recreate the discarded session.
+            if self.quickPanel && self.promptStates[sessionKey]?.exchanges.contains(where: { $0.id == newExchangeID }) != true {
+                return
+            }
             // Update the stored state first (persistence)
             if var state = self.promptStates[sessionKey] {
                 if let index = state.exchanges.firstIndex(where: { $0.id == newExchangeID }) {
                     state.exchanges[index].aiResponse = response
                     self.promptStates[sessionKey] = state
+                    AssistantSessionCoordinator.shared.save(state, for: sessionKey)
                 }
             }
             
-            let isBackgroundCompletion = self.shouldNotifyForCompletedTask(bundleID: currentBundleID, promptID: promptID)
+            let isBackgroundCompletion = !self.isViewingResponse(sessionKey: sessionKey, exchangeID: newExchangeID,
+                                                                  sourceBundle: currentBundleID)
             
             // If this is still the active session, update UI state
-            if !isBackgroundCompletion {
+            if self.currentSessionKey == sessionKey {
                 if let index = self.currentExchanges.firstIndex(where: { $0.id == newExchangeID }) {
                     self.currentExchanges[index].aiResponse = response
+                    if self.quickPanel, let submittedInput, self.userInput == submittedInput {
+                        self.userInput = ""
+                        self.inputWasFilledFromSelection = false
+                    }
                     self.lastFinishedExchangeID = newExchangeID
                 }
-            } else {
+            }
+            // Log interaction
+            let interaction = Interaction(
+                id: newExchangeID,
+                appBundleID: currentBundleID,
+                appName: currentAppName.isEmpty ? "Unknown" : currentAppName,
+                promptID: promptID,
+                promptName: promptName,
+                systemPrompt: systemPrompt,
+                userMessage: messageToSend,
+                aiResponse: response
+            )
+            HistoryStore.shared.addInteraction(interaction)
+            if isBackgroundCompletion {
                 // Background session completed
                 self.unreadSessions.insert(sessionKey)
                 DebugLogger.shared.log("Background task completed, sending notification for \(currentBundleID)|\(promptID).", type: .info)
@@ -1154,29 +1639,30 @@ struct AssistantWindow: View {
                     title: String(format: L("Assistant Response Completed Format"), promptName),
                     body: response,
                     bundleID: currentBundleID,
-                    promptID: promptID
+                    promptID: promptID,
+                    historyID: newExchangeID
                 )
             }
-            
-            // Log interaction
-            let interaction = Interaction(
-                appBundleID: currentBundleID,
-                appName: currentAppName.isEmpty ? "Unknown" : currentAppName,
-                promptName: promptName,
-                systemPrompt: systemPrompt,
-                userMessage: messageToSend,
-                aiResponse: response
-            )
-            HistoryStore.shared.addInteraction(interaction)
         }
     }
     
-    private func shouldNotifyForCompletedTask(bundleID: String, promptID: String) -> Bool {
-        !AppDelegate.shared.isAssistantVisible || contextDetector.currentBundleID != bundleID || selectedPrompt?.id != promptID
+    private func isViewingResponse(sessionKey: String, exchangeID: UUID, sourceBundle: String) -> Bool {
+        guard currentSessionKey == sessionKey, currentExchanges.last?.id == exchangeID,
+              let window, window.isVisible, window.isKeyWindow, window.occlusionState.contains(.visible)
+        else { return false }
+        if !quickPanel { return NSApp.isActive }
+        // A nonactivating panel can keep key status while the source app changes.
+        guard historyPreview == nil, quickResponse?.id == exchangeID else { return false }
+        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        return front == sourceBundle || front == Bundle.main.bundleIdentifier
     }
-    
+
+    private func acceptsSession(for bundleID: String) -> Bool {
+        AppDelegate.shared.usesRegularAssistantWindow ? !quickPanel : quickApp?.bundleID == bundleID
+    }
+
     private func consumePendingAssistantSwitchIfNeeded(source: String) {
-        guard let target = AppDelegate.shared.consumePendingAssistantSwitch() else { return }
+        guard let target = AppDelegate.shared.consumePendingAssistantSwitch(for: quickApp?.bundleID) else { return }
         handleAssistantSwitch(bundleID: target.bundleID, promptID: target.promptID, source: source)
     }
     
@@ -1190,9 +1676,15 @@ struct AssistantWindow: View {
         DebugLogger.shared.log("Switching assistant from \(source) to \(bundleID)|\(promptID).", type: .info)
         
         lastPromptIDPerApp[bundleID] = promptID
-        contextDetector.currentBundleID = bundleID
-        updateDisplayedAppContext(bundleID: bundleID)
+        if !quickPanel {
+            contextDetector.currentBundleID = bundleID
+            updateDisplayedAppContext(bundleID: bundleID)
+        }
         switchTo(bundleID: bundleID, prompt: prompt)
+        if quickPanel {
+            historyPreview = nil
+            dismissedAnswers[currentSessionKey] = nil
+        }
     }
     
     private func updateDisplayedAppContext(bundleID: String) {
@@ -1217,8 +1709,13 @@ struct AssistantWindow: View {
     
     private func consumePendingSelectedTextIfNeeded() {
         guard window?.isVisible == true,
-              let pendingText = AppDelegate.shared.consumeSelectedTextForAssistant(),
+              let pendingText = AppDelegate.shared.consumeSelectedTextForAssistant(bundleID: quickApp?.bundleID),
               !pendingText.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return
+        }
+        if quickPanel {
+            historyPreview = nil
+            userInput = pendingText.text
             return
         }
         switch pendingText.presentation {
@@ -1264,14 +1761,19 @@ struct AssistantWindow: View {
         let oldSessionKey = self.currentSessionKey
         let oldBundleID = oldSessionKey.split(separator: "|").first.map(String.init)
         
-        if !oldSessionKey.isEmpty {
-            promptStates[oldSessionKey] = SessionState(
+        if !oldSessionKey.isEmpty && !quickPanel {
+            let state = SessionState(
                 exchanges: currentExchanges,
                 lastScrollID: nil, // Reverting for now for stability
                 attachments: attachments
             )
+            promptStates[oldSessionKey] = state
+            if AppDelegate.shared.usesRegularAssistantWindow {
+                AssistantSessionCoordinator.shared.save(state, for: oldSessionKey)
+            }
         }
         
+        if quickPanel { highlightedID = historyPreview.flatMap { historyPrompt(for: $0)?.id } ?? prompt?.id }
         self.selectedPrompt = prompt
         if let p = prompt {
             lastPromptIDPerApp[bundleID] = p.id
@@ -1279,13 +1781,19 @@ struct AssistantWindow: View {
         
         let newKey = "\(bundleID)|\(prompt?.id ?? "")"
         self.currentSessionKey = newKey
-        self.unreadSessions.remove(newKey)
+        if window?.isKeyWindow == true && historyPreview == nil {
+            unreadSessions.remove(newKey)
+        }
         
-        let state = promptStates[newKey]
+        let state = AssistantSessionCoordinator.shared.state(for: newKey) ?? promptStates[newKey]
         self.currentExchanges = state?.exchanges ?? []
         
         // Carry over attachments if switching assistants (prompts) for the same application.
         // This ensures context like clipboard stays available when changing the AI personality.
+        if quickPanel {
+            (window as? QuickAssistantPanel)?.hasResponse = quickResponse != nil
+            return
+        }
         if !oldSessionKey.isEmpty && bundleID == oldBundleID {
             // Keep current memory-resident attachments if we're in the same app context
             if self.attachments.isEmpty {
@@ -1297,7 +1805,7 @@ struct AssistantWindow: View {
     }
     
     private func syncSelectedPromptWithStore() {
-        let bundleID = contextDetector.currentBundleID
+        let bundleID = displayedApp.bundleID
         let availablePrompts = promptStore.getPrompts(for: bundleID)
         
         guard let selected = selectedPrompt else {
@@ -1320,6 +1828,11 @@ struct AssistantWindow: View {
     @State private var lastRefreshTime: Date = Date.distantPast
     
     private func refreshContext(force: Bool = false, completion: (() -> Void)? = nil) {
+        if quickPanel {
+            if window?.isKeyWindow == true { refreshClipboardPreview() }
+            completion?()
+            return
+        }
         // Prevent redundant refreshes (debounce)
         if !force && Date().timeIntervalSince(lastRefreshTime) < 1.0 {
             completion?()
@@ -1395,7 +1908,6 @@ struct AssistantWindow: View {
     }
     
     private func activateAppAndSwitchSpace(bundleID: String, app: NSRunningApplication) {
-        AppDelegate.shared.closeMenuBarAssistantPopoverIfNeeded()
         if let appURL = app.bundleURL ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.activates = true
@@ -1413,7 +1925,7 @@ struct AssistantWindow: View {
             }
             
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
-                AppDelegate.shared.showAssistant(targetScreen: screen, reopenMenuBarPopover: true)
+                AppDelegate.shared.showAssistant(targetScreen: screen, bundleID: bundleID)
             }
         }
     }
@@ -1442,7 +1954,7 @@ struct AssistantWindow: View {
     }
 
     private var filteredRecentApps: [ContextDetector.AppContext] {
-        contextDetector.recentApps.filter { $0.bundleID != contextDetector.currentBundleID }
+        contextDetector.recentApps.filter { $0.bundleID != displayedApp.bundleID }
     }
 
     private var filteredRunningApps: [NSRunningApplication] {
@@ -1450,7 +1962,7 @@ struct AssistantWindow: View {
         return NSWorkspace.shared.runningApplications.filter { app in
             guard let bundleID = app.bundleIdentifier else { return false }
             return app.activationPolicy == .regular &&
-            bundleID != contextDetector.currentBundleID &&
+            bundleID != displayedApp.bundleID &&
             !recentIDs.contains(bundleID)
         }
         .sorted { (app1, app2) -> Bool in
@@ -1535,6 +2047,91 @@ struct AttachmentItemView: View {
     }
 }
 
+private struct ResponseHistoryList: View {
+    let app: ContextDetector.AppContext
+    let select: (Interaction) -> Void
+    @ObservedObject private var store = HistoryStore.shared
+    @State private var confirmingClear = false
+    @State private var failed = false
+
+    var body: some View {
+        let entries = store.history(for: app.bundleID)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(L("Recent History")).font(.headline)
+                Spacer()
+                Text(verbatim: app.appName).lineLimit(1).foregroundStyle(.secondary)
+            }
+            if entries.isEmpty {
+                Text(L("No History")).foregroundStyle(.secondary).padding(.vertical, 8)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(entries) { item in
+                            HStack(spacing: 8) {
+                                Button { select(item) } label: {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(verbatim: item.promptName)
+                                            .font(.caption).foregroundStyle(.secondary)
+                                        Text(verbatim: String(item.userMessage.prefix(120)))
+                                    }
+                                    .lineLimit(1)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                Button(role: .destructive) {
+                                    do { try store.deleteInteraction(id: item.id, for: app.bundleID); failed = false }
+                                    catch { failed = true }
+                                } label: {
+                                    Label(L("Delete"), systemImage: "trash")
+                                        .labelStyle(.iconOnly)
+                                        .frame(width: 26, height: 26)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.borderless)
+                                .help(L("Delete"))
+                            }
+                            .frame(height: 48)
+                            Divider()
+                        }
+                    }
+                }
+                .frame(height: CGFloat(min(entries.count, 6)) * 49)
+            }
+
+            if failed { Text(L("History Delete Failed")).foregroundStyle(.red) }
+            if !entries.isEmpty {
+                if confirmingClear {
+                    Text(String(format: L("Clear App History Confirmation"), app.appName))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                HStack {
+                    if confirmingClear {
+                        Button(L("Cancel")) { confirmingClear = false }
+                    }
+                    Spacer()
+                    Button(role: .destructive) {
+                        guard confirmingClear else { confirmingClear = true; return }
+                        do { try store.clearHistory(for: app.bundleID); failed = false }
+                        catch { failed = true }
+                        confirmingClear = false
+                    } label: {
+                        Text(L("Clear App History"))
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .frame(width: 360)
+        .id(app.bundleID)
+        .onChangeCompatible(of: app.bundleID) { _ in
+            confirmingClear = false
+            failed = false
+        }
+    }
+}
+
 private struct AssistantResponseContent: View {
     let response: String
 
@@ -1580,6 +2177,15 @@ struct SelectableMarkdownText: NSViewRepresentable {
     func updateNSView(_ textView: IntrinsicTextView, context: Context) {
         textView.textStorage?.setAttributedString(Self.renderedLines(from: markdown))
         textView.invalidateIntrinsicContentSize()
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: IntrinsicTextView, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite, width > 0,
+              let container = nsView.textContainer else { return nil }
+        if container.containerSize.width != width {
+            container.containerSize = NSSize(width: width, height: CGFloat.greatestFiniteMagnitude)
+        }
+        return CGSize(width: width, height: nsView.intrinsicContentSize.height)
     }
 
     /// Render every source line into one attributed string. This deliberately avoids
@@ -1636,6 +2242,12 @@ struct SelectableMarkdownText: NSViewRepresentable {
             index += 1
         }
 
+        let fullRange = NSRange(location: 0, length: result.length)
+        result.enumerateAttribute(.font, in: fullRange, options: .longestEffectiveRangeNotRequired) { value, range, _ in
+            let font = (value as? NSFont).map { NSFontManager.shared.convert($0, toSize: 14) } ?? NSFont.systemFont(ofSize: 14)
+            result.addAttribute(.font, value: font, range: range)
+        }
+
         // `AttributedString(markdown:)` supplies a concrete default foreground
         // color. That bypasses NSTextView.textColor, leaving response text black
         // when the app switches to a dark appearance. Use the dynamic label color
@@ -1643,7 +2255,7 @@ struct SelectableMarkdownText: NSViewRepresentable {
         result.addAttribute(
             .foregroundColor,
             value: NSColor.labelColor,
-            range: NSRange(location: 0, length: result.length)
+            range: fullRange
         )
         return result
     }
@@ -1749,6 +2361,22 @@ struct MacTextEditor: NSViewRepresentable {
     var onSend: () -> Void
     var onTab: (() -> Void)? = nil
     var onBacktab: (() -> Void)? = nil
+    var maximumLines: Int? = nil
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {
+        guard let maximumLines, let width = proposal.width, width.isFinite, width > 0,
+              let editor = nsView.documentView as? NSTextView,
+              let font = editor.font, let layout = editor.layoutManager,
+              let container = editor.textContainer else { return nil }
+
+        let limit = ceil(layout.defaultLineHeight(for: font) * CGFloat(maximumLines))
+        let inset = editor.textContainerInset.height * 2
+        // Only lay out the visible portion of long pastes. A trailing newline has its own empty line.
+        layout.ensureLayout(forBoundingRect: CGRect(x: 0, y: 0, width: width, height: limit), in: container)
+        let bottom = max(layout.usedRect(for: container).maxY, layout.extraLineFragmentRect.maxY)
+        let height = text.isEmpty ? 20 : max(20, min(limit, ceil(bottom)) + inset)
+        return CGSize(width: width, height: height)
+    }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -1769,6 +2397,7 @@ struct MacTextEditor: NSViewRepresentable {
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         guard let textView = scrollView.documentView as? NSTextView else { return }
+        context.coordinator.parent = self
         
         if let toInsert = textToInsert {
             textView.insertText(toInsert, replacementRange: textView.selectedRange())
