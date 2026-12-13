@@ -66,7 +66,7 @@ echo "✅ Local configuration updated."
 
 # 2. Run Local Build (Uses your working local keychain)
 chmod +x package.sh
-./package.sh "$NEW_VERSION"
+./package.sh "$NEW_VERSION" || exit $?
 
 if [ ! -f "${RESULT_DIR}/Sidey.dmg" ]; then
     echo "❌ Local Build Failed: Sidey.dmg not found in ${RESULT_DIR}"

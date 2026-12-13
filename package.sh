@@ -61,8 +61,26 @@ xcodebuild archive \
     -configuration Release \
     -archivePath "${ARCHIVE_PATH}" \
     -xcconfig "Sidey/Config.xcconfig" \
-    AD_HOC_CODE_SIGNING_ALLOWED=YES \
+    AD_HOC_CODE_SIGNING_ALLOWED=NO \
     ENABLE_HARDENED_RUNTIME=YES
+
+# Restore missing links in the versioned Sparkle bundle before Xcode re-signs it.
+ARCHIVED_APP="${ARCHIVE_PATH}/Products/Applications/${APP_NAME}"
+SPARKLE_FRAMEWORK="${ARCHIVED_APP}/Contents/Frameworks/Sparkle.framework"
+(
+    cd "$SPARKLE_FRAMEWORK"
+    if [[ ! -e Versions/Current && ! -L Versions/Current ]]; then
+        versions=(Versions/*/Sparkle)
+        [[ ${#versions[@]} == 1 && -f "${versions[0]}" ]] || exit 1
+        ln -s "$(basename "$(dirname "${versions[0]}")")" Versions/Current
+    fi
+    for entry in Sparkle Resources Autoupdate Updater.app XPCServices; do
+        if [[ -e "Versions/Current/$entry" && ! -e "$entry" && ! -L "$entry" ]]; then
+            ln -s "Versions/Current/$entry" "$entry"
+        fi
+    done
+)
+codesign --verify --deep --strict -R="anchor apple generic and identifier \"$BUNDLE_ID\"" "$ARCHIVED_APP"
 
 # 3. Export Archive
 # Ensure ExportOptions.plist exists
@@ -127,7 +145,8 @@ echo "💿 Creating DMG..."
 # Simple DMG creation using hdiutil
 TMP_DMG_DIR="${RESULT_DIR}/dmg_tmp"
 mkdir -p "${TMP_DMG_DIR}"
-cp -R "${EXPORTED_APP}" "${TMP_DMG_DIR}/"
+ditto "${EXPORTED_APP}" "${TMP_DMG_DIR}/${APP_NAME}"
+codesign --verify --deep --strict "${TMP_DMG_DIR}/${APP_NAME}"
 # Add a link to Applications folder
 ln -s /Applications "${TMP_DMG_DIR}/Applications"
 
