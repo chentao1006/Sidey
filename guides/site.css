@@ -70,3 +70,7 @@
  .top-inner{flex-wrap:wrap}.langs{padding-block:4px}
  @media(max-width:900px){.top-inner{padding-block:12px}.links{order:2}.langs{order:3;width:100%;margin:0}}
  @media(max-width:450px){.links{width:100%}.langs a{padding-inline:.5rem}}
+
+.flow{border:1px solid var(--guide-border);border-radius:12px;background:var(--guide-surface);padding:1rem 1.25rem}
+.flow ol{display:flex;list-style:none;gap:.6rem;flex-wrap:wrap;padding:0;margin:0}
+.flow li{margin:0;border:1px solid var(--guide-border);background:var(--bg);padding:.4rem .7rem;border-radius:8px;font-weight:650}
