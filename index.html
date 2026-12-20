@@ -589,7 +589,7 @@
                 padding: 14px 0;
             }
 
-            .nav-links a {
+            .nav-links a:not(.guide-nav) {
                 display: none;
             }
 
@@ -643,6 +643,8 @@
                     <a href="#workflow" lang="zh">工作流</a>
                     <a href="#faq" lang="en">FAQ</a>
                     <a href="#faq" lang="zh">常见问题</a>
+                    <a href="/guides/en/" class="guide-nav" lang="en">Guides</a>
+                    <a href="/guides/zh-hans/" class="guide-nav" lang="zh">使用指南</a>
                     <button class="lang-switch" type="button" onclick="toggleLang()" aria-label="Switch language">
                         <span lang="en">Chinese</span>
                         <span lang="zh">English</span>
