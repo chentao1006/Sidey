@@ -1,8 +1,8 @@
 # Homepage locale pages
-Edit `build-home-locales.tmpl` rather than the generated landing pages. From the checkout root run:
+Edit `build-home-locales.tmpl` and `homepage-extra-locales.json` rather than the generated landing pages. Keep source strings and locale entries aligned. From the checkout root run:
 
 ```sh
 python3 scripts/build-home-locales.py
 ```
 
-Commit the generated root, `en/`, `zh-hans/` and sitemap with the source change. The English root and Chinese landing page are canonical; `/en/` is a stable English compatibility URL. The root still accepts explicit `?lang=` links, but fixed locale pages do not switch based on browser preferences. Guide pages and their own language variants are managed separately.
+Commit the generated root, all locale directories and sitemap with the source change. Each homepage language has one canonical URL; `/en/` is a stable English compatibility URL that points at the canonical English root. The root checks explicit `?lang=`, the saved selection, then the ordered browser languages. Fixed locale pages never switch based on browser preferences. Choosing a language from the navigation stores only the selected language code. Guide pages and their own language variants are managed separately.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Render root and locale landing pages from the tracked bilingual homepage template."""
-from html import escape
+from html import escape, unescape
 from html.parser import HTMLParser
 from pathlib import Path
 import json
@@ -15,6 +15,8 @@ def tidy(text):
 KIND = 'Sidey'
 HOST = {'Sidey': 'https://sidey.ct106.com', 'DarkLight': 'https://darklight.ct106.com'}[KIND]
 LANGS = {'en': ('en', '/en/', 'English'), 'zh': ('zh-Hans', '/zh-hans/', '中文')}
+EXTRA = json.loads((Path(__file__).with_name('homepage-extra-locales.json')).read_text())
+LANGS.update({code: (code, f'/{code}/', data['name']) for code,data in EXTRA.items()})
 VOID = 'area base br col embed hr img input link meta param source track wbr'.split()
 
 class OneLanguage(HTMLParser):
@@ -65,8 +67,8 @@ def js_locale_block(script, lang):
     return {k:json.loads(s) for k,s in re.findall(r'\b(\w+)\s*:\s*("(?:[^"\\]|\\.)*")', m[1])}
 
 def dropdown(lang):
-    choices = ''.join(f'<a href="{"/" if c=="en" else p}" lang="{l}" hreflang="{l}"'+(' aria-current="page"' if c==lang else '')+f'>{n}</a>' for c,(l,p,n) in LANGS.items())
-    return f'<details class="locale-menu"><summary aria-label="'+('选择语言' if lang=='zh' else 'Choose language')+f'">{LANGS[lang][2]}</summary><div class="locale-options">{choices}</div></details>'
+    choices = ''.join(f'<a href="{p}" data-home-locale="{c}" lang="{l}" hreflang="{l}"'+(' aria-current="page"' if c==lang else '')+f'>{n}</a>' for c,(l,p,n) in LANGS.items())
+    return f'<details class="locale-menu"><summary aria-label="'+(EXTRA[lang]['choose'] if lang in EXTRA else ('选择语言' if lang=='zh' else 'Choose language'))+f'">{LANGS[lang][2]}</summary><div class="locale-options">{choices}</div></details>'
 
 MENU_CSS='''
     .locale-menu { position: relative; flex: none; color: var(--text); border: 0; padding: 0; background: transparent; }
@@ -78,18 +80,37 @@ MENU_CSS='''
     .locale-menu .locale-options a:hover, .locale-menu .locale-options a[aria-current] { background: var(--surface, var(--bg-alt)); }
     @media (max-width: 390px) { header .nav-links, header nav { gap: .6rem; } }
 '''
+LANGUAGE_SELECTOR='''
+<script>
+document.addEventListener('click', event => {
+    const link = event.target.closest?.('a[data-home-locale]');
+    if (link) { try { localStorage.setItem('homepage-language', link.dataset.homeLocale); } catch (_) {} }
+});
+</script>
+'''
 ROOT_REDIRECT='''
 <script>
 (() => {
     const url = new URL(location.href);
-    const selected = url.searchParams.get('lang');
-    if (!selected) return;
-    const code = selected.toLowerCase().replaceAll('_', '-');
-    const isChinese = /^zh(?:-|$)/.test(code);
-    if (isChinese || (selected && /^en(?:-|$)/.test(code))) {
-        url.pathname = isChinese ? '/zh-hans/' : '/';
+    const available = __LANGUAGE_ROUTES__;
+    const supported = value => {
+        const code = (value || '').toLowerCase().replace(/_/g, '-');
+        const primary = code.split('-')[0];
+        return Object.hasOwn(available,primary) ? primary : undefined;
+    };
+    const explicit = supported(url.searchParams.get('lang'));
+    let saved;
+    try {
+        saved = supported(localStorage.getItem('homepage-language')) || supported(localStorage.getItem('lang'));
+    } catch (_) {}
+    const system = [...(navigator.languages || []), navigator.language].map(supported).find(Boolean);
+    const selected = explicit || saved || system || 'en';
+    if (selected !== 'en' || explicit) {
+        url.pathname = available[selected];
         url.searchParams.delete('lang');
-        location.replace(url.href);
+        if (url.href !== location.href) {
+            location.replace(url.href);
+        }
     }
 })();
 </script>
@@ -104,7 +125,7 @@ def common_head(page, lang, title, desc):
     lines=[f'<link rel="canonical" href="{url}">']
     for l,p,_ in LANGS.values(): lines.append(f'<link rel="alternate" hreflang="{l}" href="{HOST+("/" if l=="en" else p)}">')
     lines.append(f'<link rel="alternate" hreflang="x-default" href="{HOST}/">')
-    for a,v in (('name="description"',desc),('property="og:title"',title),('property="og:description"',desc),('property="og:url"',url),('property="og:locale"','zh_CN' if lang=='zh' else 'en_US'),('name="twitter:title"',title),('name="twitter:description"',desc)):
+    for a,v in (('name="description"',desc),('property="og:title"',title),('property="og:description"',desc),('property="og:url"',url),('property="og:locale"',{'zh':'zh_CN','en':'en_US','de':'de_DE','fr':'fr_FR','es':'es_ES','it':'it_IT','ja':'ja_JP','ko':'ko_KR'}[lang]),('name="twitter:title"',title),('name="twitter:description"',desc)):
         lines.append(f'<meta {a} content="{escape(v,quote=True)}">')
     return page.replace('</head>','\n'.join(lines)+'\n</head>',1)
 
@@ -113,16 +134,27 @@ def render(lang, is_root=False):
     # These root-relative asset changes preserve the old layout at each nested URL.
     page=re.sub(r"""(?P<quote>['"])(?P<path>(?:Resources/|assets/|privacy\.html)[^'"]*)(?P=quote)""",r"\g<quote>/\g<path>\g<quote>",page)
     page=page.replace('</style>',MENU_CSS+'\n</style>',1)
+    extra=EXTRA.get(lang)
     if KIND=='Sidey':
-        dic=js_locale_block(page[page.index('const translations = '):],lang)
+        dic=js_locale_block(page[page.index('const translations = '):],lang if not extra else 'en')
         title,desc=dic['title'],dic['description']
         page=re.sub(r'<button class="lang-switch"[^>]*>.*?</button>','<!-- locale-menu-slot -->',page,count=1,flags=re.S)
-        page=OneLanguage(page,lang).render().replace('<!-- locale-menu-slot -->',dropdown(lang),1)
+        page=OneLanguage(page,lang if not extra else 'en').render()
+        if extra:
+            def localize(m):
+                value=m[3]
+                key=unescape(value)
+                if key.strip() and key not in extra['text']:
+                    raise ValueError(f'Untranslated homepage string: {key}')
+                return m[1]+escape(extra['text'].get(key,key))+m[4]
+            page=re.sub(r'(<(?P<tag>[a-z][a-z0-9]*)\b[^>]*\blang="en"[^>]*>)([^<]*)(</(?P=tag)>)',localize,page)
+            page=page.replace('lang="en"',f'lang="{lang}"').replace('/guides/en/',f'/guides/{lang}/')
+        page=page.replace('<!-- locale-menu-slot -->',dropdown(lang),1)
         page=page.replace('<body class="lang-en">',f'<body class="lang-{lang}">',1)
-        if lang == "zh":
-            page=page.replace('<a href="/" class="brand"','<a href="/zh-hans/" class="brand"',1)
+        if lang != 'en':
+            page=page.replace('<a href="/" class="brand"',f'<a href="{LANGS[lang][1]}" class="brand"',1)
         page=re.sub(r'        const translations = \{.*?^        \};\s*','',page,count=1,flags=re.S|re.M)
-        page=page.replace('let currentLang = "en";',f'const currentLang = "{lang}";',1)
+        page=page.replace('let currentLang = "en";',f'const currentLang = "{lang if not extra else "en"}";',1)
         page=re.sub(r'        function updateMeta\(lang\) \{.*?(?=    </script>)','        initCarousel();\n',page,count=1,flags=re.S)
         def jsonld(m):
             data=json.loads(m[1])
@@ -132,18 +164,27 @@ def render(lang, is_root=False):
             return '<script type="application/ld+json">'+json.dumps(data,ensure_ascii=False).replace('<','\\u003c')+'</script>'
         page=re.sub(r'<script type="application/ld\+json">\s*(.*?)\s*</script>',jsonld,page,flags=re.S)
     else:
-        dic=js_locale_block(page[page.index('const translations = '):],lang)
-        title=re.search(r"\b"+lang+r":\s*'([^']+)'",page[page.index('const PAGE_TITLES = '):])[1]
+        dic=js_locale_block(page[page.index('const translations = '):],lang if not extra else 'en')
+        title=re.search(r"\b"+(lang if not extra else 'en')+r":\s*'([^']+)'",page[page.index('const PAGE_TITLES = '):])[1]
         desc=dic['hero_p']
+        if extra: dic=extra['text']
         page=re.sub(r'(<[a-z][^>]*\bdata-i18n="([^"]+)"[^>]*>)[^<]*',lambda m:m[1]+escape(dic[m[2]]),page)
         page=re.sub(r'<select id="langSelect"[^>]*>.*?</select>',lambda _:dropdown(lang),page,count=1,flags=re.S)
         page=page.replace('nav a:not(.guide-nav) { display: none; }','header nav > a:not(.guide-nav) { display: none; }')
-        page=page.replace('href="/guides/en/" id="guideNav"',f'href="/guides/{"zh-hans" if lang=="zh" else "en"}/" id="guideNav"')
+        page=page.replace('href="/guides/en/" id="guideNav"',f'href="/guides/{LANGS[lang][1].strip("/")}/" id="guideNav"')
         page=re.sub(r'<script>\s*const translations = \{.*?</script>','',page,count=1,flags=re.S)
         page=page.replace('<div class="carousel-track" id="carouselTrack"></div>','<div class="carousel-track" id="carouselTrack"></div><noscript><img src="/assets/000001.jpg" alt="Dark Light · Safari" style="display:block;max-width:100%;max-height:540px;margin:auto"></noscript>',1)
-    page=common_head(page,lang,title,desc)
+    if extra:
+        title,desc=extra['title'],extra['description']
+        prev,nxt,nav,product=extra['controls']
+        for a,b in [('Previous screenshot',prev),('Next screenshot',nxt),('Screenshot navigation',nav),('Previous slide',prev),('Next slide',nxt),('Download on the Mac App Store',extra['get']),('Download on the App Store',extra['get'])]:
+            page=re.sub(r'((?:aria-label|alt)=")'+re.escape(a)+r'"',lambda m:m[1]+escape(b,quote=True)+'"',page)
+        # Apple provides a screenshot asset on the existing page; keep it and add a visible local CTA.
+        page=re.sub(r'(<a\b(?=[^>]*class="(?:appstore-link|store-badge)")(?=[^>]*href="https://apps\.apple\.com)[^>]*>)(.*?)(</a>)',lambda m:m[1]+m[2]+f'<span class="local-store-label">{escape(extra["get"])}</span>'+m[3],page,flags=re.S)
+        page=page.replace('</style>','.local-store-label{display:block;font-size:.82rem;font-weight:600;margin-top:.35rem;text-align:center}\n</style>',1)
+    page=common_head(page,lang,title,desc).replace('</head>',LANGUAGE_SELECTOR+'</head>',1)
     if is_root:
-        page=page.replace('</head>',ROOT_REDIRECT+'</head>',1)
+        page=page.replace('</head>',ROOT_REDIRECT.replace('__LANGUAGE_ROUTES__',json.dumps({k:v[1] for k,v in LANGS.items()}))+'</head>',1)
     return page.replace("<!DOCTYPE html>", "<!DOCTYPE html>\n<!-- Generated by scripts/build-home-locales.py; edit the .tmpl source. -->", 1)
 
 for key,(_,p,_) in LANGS.items():
@@ -154,6 +195,6 @@ for key,(_,p,_) in LANGS.items():
 
 sitemap=ROOT/'sitemap.xml'
 contents=sitemap.read_text()
-contents=re.sub(r'<url>\s*<loc>'+re.escape(HOST)+r'/(?:en/|zh-hans/)?</loc>\s*</url>','',contents)
-contents=contents.replace('</urlset>',''.join(f'<url><loc>{HOST+p}</loc></url>' for p in ('/','/zh-hans/'))+'</urlset>')
+contents=re.sub(r'<url>\s*<loc>'+re.escape(HOST)+r'/(?:'+'|'.join(re.escape(v[1].strip('/')+'/') for v in LANGS.values())+r')?</loc>\s*</url>','',contents)
+contents=contents.replace('</urlset>',''.join(f'<url><loc>{HOST+p}</loc></url>' for p in ('/',*(v[1] for k,v in LANGS.items() if k!='en')))+'</urlset>')
 sitemap.write_text(contents)

@@ -576,6 +576,12 @@
 <link rel="canonical" href="https://sidey.ct106.com/">
 <link rel="alternate" hreflang="en" href="https://sidey.ct106.com/">
 <link rel="alternate" hreflang="zh-Hans" href="https://sidey.ct106.com/zh-hans/">
+<link rel="alternate" hreflang="de" href="https://sidey.ct106.com/de/">
+<link rel="alternate" hreflang="fr" href="https://sidey.ct106.com/fr/">
+<link rel="alternate" hreflang="es" href="https://sidey.ct106.com/es/">
+<link rel="alternate" hreflang="it" href="https://sidey.ct106.com/it/">
+<link rel="alternate" hreflang="ja" href="https://sidey.ct106.com/ja/">
+<link rel="alternate" hreflang="ko" href="https://sidey.ct106.com/ko/">
 <link rel="alternate" hreflang="x-default" href="https://sidey.ct106.com/">
 <meta name="description" content="Sidey is a lightweight macOS AI assistant with menu bar and cursor popovers for quick tasks inside the app you are using, with app-aware assistants and custom AI providers.">
 <meta property="og:title" content="Sidey - Lightweight, app-aware AI assistant for macOS">
@@ -586,16 +592,34 @@
 <meta name="twitter:description" content="Sidey is a lightweight macOS AI assistant with menu bar and cursor popovers for quick tasks inside the app you are using, with app-aware assistants and custom AI providers.">
 
 <script>
+document.addEventListener('click', event => {
+    const link = event.target.closest?.('a[data-home-locale]');
+    if (link) { try { localStorage.setItem('homepage-language', link.dataset.homeLocale); } catch (_) {} }
+});
+</script>
+
+<script>
 (() => {
     const url = new URL(location.href);
-    const selected = url.searchParams.get('lang');
-    if (!selected) return;
-    const code = selected.toLowerCase().replaceAll('_', '-');
-    const isChinese = /^zh(?:-|$)/.test(code);
-    if (isChinese || (selected && /^en(?:-|$)/.test(code))) {
-        url.pathname = isChinese ? '/zh-hans/' : '/';
+    const available = {"en": "/en/", "zh": "/zh-hans/", "de": "/de/", "fr": "/fr/", "es": "/es/", "it": "/it/", "ja": "/ja/", "ko": "/ko/"};
+    const supported = value => {
+        const code = (value || '').toLowerCase().replace(/_/g, '-');
+        const primary = code.split('-')[0];
+        return Object.hasOwn(available,primary) ? primary : undefined;
+    };
+    const explicit = supported(url.searchParams.get('lang'));
+    let saved;
+    try {
+        saved = supported(localStorage.getItem('homepage-language')) || supported(localStorage.getItem('lang'));
+    } catch (_) {}
+    const system = [...(navigator.languages || []), navigator.language].map(supported).find(Boolean);
+    const selected = explicit || saved || system || 'en';
+    if (selected !== 'en' || explicit) {
+        url.pathname = available[selected];
         url.searchParams.delete('lang');
-        location.replace(url.href);
+        if (url.href !== location.href) {
+            location.replace(url.href);
+        }
     }
 })();
 </script>
@@ -618,7 +642,7 @@
 
                     <a href="/guides/en/" class="guide-nav" lang="en">Guides</a>
 
-                    <details class="locale-menu"><summary aria-label="Choose language">English</summary><div class="locale-options"><a href="/" lang="en" hreflang="en" aria-current="page">English</a><a href="/zh-hans/" lang="zh-Hans" hreflang="zh-Hans">中文</a></div></details>
+                    <details class="locale-menu"><summary aria-label="Choose language">English</summary><div class="locale-options"><a href="/en/" data-home-locale="en" lang="en" hreflang="en" aria-current="page">English</a><a href="/zh-hans/" data-home-locale="zh" lang="zh-Hans" hreflang="zh-Hans">中文</a><a href="/de/" data-home-locale="de" lang="de" hreflang="de">Deutsch</a><a href="/fr/" data-home-locale="fr" lang="fr" hreflang="fr">Français</a><a href="/es/" data-home-locale="es" lang="es" hreflang="es">Español</a><a href="/it/" data-home-locale="it" lang="it" hreflang="it">Italiano</a><a href="/ja/" data-home-locale="ja" lang="ja" hreflang="ja">日本語</a><a href="/ko/" data-home-locale="ko" lang="ko" hreflang="ko">한국어</a></div></details>
                 </div>
             </nav>
         </header>

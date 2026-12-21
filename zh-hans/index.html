@@ -576,6 +576,12 @@
 <link rel="canonical" href="https://sidey.ct106.com/zh-hans/">
 <link rel="alternate" hreflang="en" href="https://sidey.ct106.com/">
 <link rel="alternate" hreflang="zh-Hans" href="https://sidey.ct106.com/zh-hans/">
+<link rel="alternate" hreflang="de" href="https://sidey.ct106.com/de/">
+<link rel="alternate" hreflang="fr" href="https://sidey.ct106.com/fr/">
+<link rel="alternate" hreflang="es" href="https://sidey.ct106.com/es/">
+<link rel="alternate" hreflang="it" href="https://sidey.ct106.com/it/">
+<link rel="alternate" hreflang="ja" href="https://sidey.ct106.com/ja/">
+<link rel="alternate" hreflang="ko" href="https://sidey.ct106.com/ko/">
 <link rel="alternate" hreflang="x-default" href="https://sidey.ct106.com/">
 <meta name="description" content="旁白 Sidey 提供轻量菜单栏浮窗和随光标出现的临时浮窗，面向当前应用里的短任务，可按应用配置不同助手，并支持自定义 AI 服务。">
 <meta property="og:title" content="旁白 Sidey - 轻量、按应用感知的 macOS AI 助手">
@@ -584,6 +590,13 @@
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:title" content="旁白 Sidey - 轻量、按应用感知的 macOS AI 助手">
 <meta name="twitter:description" content="旁白 Sidey 提供轻量菜单栏浮窗和随光标出现的临时浮窗，面向当前应用里的短任务，可按应用配置不同助手，并支持自定义 AI 服务。">
+
+<script>
+document.addEventListener('click', event => {
+    const link = event.target.closest?.('a[data-home-locale]');
+    if (link) { try { localStorage.setItem('homepage-language', link.dataset.homeLocale); } catch (_) {} }
+});
+</script>
 </head>
 <body class="lang-zh">
     <div class="page">
@@ -603,7 +616,7 @@
                     <a href="#faq" lang="zh">常见问题</a>
 
                     <a href="/guides/zh-hans/" class="guide-nav" lang="zh">使用指南</a>
-                    <details class="locale-menu"><summary aria-label="选择语言">中文</summary><div class="locale-options"><a href="/" lang="en" hreflang="en">English</a><a href="/zh-hans/" lang="zh-Hans" hreflang="zh-Hans" aria-current="page">中文</a></div></details>
+                    <details class="locale-menu"><summary aria-label="选择语言">中文</summary><div class="locale-options"><a href="/en/" data-home-locale="en" lang="en" hreflang="en">English</a><a href="/zh-hans/" data-home-locale="zh" lang="zh-Hans" hreflang="zh-Hans" aria-current="page">中文</a><a href="/de/" data-home-locale="de" lang="de" hreflang="de">Deutsch</a><a href="/fr/" data-home-locale="fr" lang="fr" hreflang="fr">Français</a><a href="/es/" data-home-locale="es" lang="es" hreflang="es">Español</a><a href="/it/" data-home-locale="it" lang="it" hreflang="it">Italiano</a><a href="/ja/" data-home-locale="ja" lang="ja" hreflang="ja">日本語</a><a href="/ko/" data-home-locale="ko" lang="ko" hreflang="ko">한국어</a></div></details>
                 </div>
             </nav>
         </header>
