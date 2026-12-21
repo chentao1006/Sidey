@@ -69,8 +69,8 @@ def dropdown(lang):
     return f'<details class="locale-menu"><summary aria-label="'+('选择语言' if lang=='zh' else 'Choose language')+f'">{LANGS[lang][2]}</summary><div class="locale-options">{choices}</div></details>'
 
 MENU_CSS='''
-    .locale-menu { position: relative; flex: none; color: var(--text); }
-    .locale-menu summary { cursor: pointer; list-style: none; font-size: .9rem; font-weight: 600; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--border, var(--border-color)); line-height: 1.55; }
+    .locale-menu { position: relative; flex: none; color: var(--text); border: 0; padding: 0; background: transparent; }
+    .locale-menu summary { cursor: pointer; list-style: none; font-size: .9rem; font-weight: 600; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--border, var(--border-color)); line-height: 1.55; background: var(--surface); }
     .locale-menu summary::-webkit-details-marker { display: none; }
     .locale-menu summary::after { content: " ▾"; }
     .locale-options { position: absolute; top: calc(100% + .35rem); right: 0; min-width: 8rem; box-shadow: 0 8px 24px #0002; border: 1px solid var(--border, var(--border-color)); border-radius: 8px; padding: .3rem; background: var(--bg); z-index: 25; }
