@@ -150,6 +150,11 @@ def render(lang, is_root=False):
             page=re.sub(r'(<(?P<tag>[a-z][a-z0-9]*)\b[^>]*\blang="en"[^>]*>)([^<]*)(</(?P=tag)>)',localize,page)
             page=page.replace('lang="en"',f'lang="{lang}"').replace('/guides/en/',f'/guides/{lang}/')
         page=page.replace('<!-- locale-menu-slot -->',dropdown(lang),1)
+        story_label={'en':'Stories','zh':'文章','zh-hans':'文章','zh-hant':'文章','de':'Artikel','es':'Artículos','fr':'Articles','it':'Articoli','ja':'読みもの','ko':'스토리','pt-br':'Artigos'}[lang]
+        story_lang='zh-hans' if lang=='zh' else 'en'
+        story_tag='zh-Hans' if lang=='zh' else 'en'
+        story_link=f'<a class="guide-nav" href="/blog/{story_lang}/" hreflang="{story_tag}">{story_label}</a>'
+        page=re.sub(r'(<a href="/guides/[^/]+/" class="guide-nav"[^>]*>[^<]+</a>)',lambda m:m[1]+'\n                    '+story_link,page,count=1)
         page=page.replace('<body class="lang-en">',f'<body class="lang-{lang}">',1)
         if lang != 'en':
             page=page.replace('<a href="/" class="brand"',f'<a href="{LANGS[lang][1]}" class="brand"',1)
