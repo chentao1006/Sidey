@@ -171,7 +171,7 @@
     <header id="en">
         <div class="badge">Sidey Privacy Policy</div>
         <h1>Privacy Policy</h1>
-        <p class="last-updated">Last updated: March 2026</p>
+        <p class="last-updated">Last updated: December 2026</p>
     </header>
 
     <div class="section">
@@ -181,14 +181,12 @@
     </div>
 
     <div class="section">
-        <h2>1. No Personal Data Collection</h2>
-        <p>
-            Sidey is designed with privacy at its core. The developer <strong>does not collect, store, or transmit</strong> any of your personal data, including:
-        </p>
+        <h2>1. Usage Analytics</h2>
+        <p>Sidey does not require an account. It uses the Aptabase SDK to send basic usage event names and standard technical context, such as app and macOS versions, locale, device model and a temporary session identifier. These analytics events do not include chat messages, prompts, clipboard contents or API keys.</p>
         <ul>
-            <li>No account registration or personal profiling.</li>
-            <li>No analytics, tracking, or usage telemetry.</li>
-            <li>No periodic "heartbeat" or identification sent to the developer's server.</li>
+            <li>Feature-use events are sent only when you enable sharing anonymous usage data in Settings → About.</li>
+            <li>A daily check-in is scheduled independently of that setting and may be sent at local midnight while Sidey is running.</li>
+            <li>Updated builds send these analytics over HTTPS to the developer-operated AppStats service at <code>appstats.ct106.cc</code>. Older builds continue to send analytics to <a href="https://aptabase.com/legal/privacy">Aptabase</a>. The analytics help the developer understand basic app usage.</li>
         </ul>
     </div>
 
@@ -226,7 +224,7 @@
             <li><strong>Accessibility:</strong> Used solely to detect the currently active application. This allows Sidey to provide "context-aware" prompts tailored to the app you are currently using.</li>
             <li><strong>Login Item:</strong> Optional permission to start Sidey automatically when you log in to your Mac.</li>
         </ul>
-        <p>Most features of Sidey work entirely offline, except for the communication with your chosen AI provider.</p>
+        <p>Most features run locally; AI requests and usage analytics require network communication.</p>
     </div>
 
     <div class="section">
@@ -249,7 +247,7 @@
     <header>
         <div class="badge">Sidey 隐私政策</div>
         <h1>隐私政策</h1>
-        <p class="last-updated">最后更新：2026年3月</p>
+        <p class="last-updated">最后更新：2026年12月</p>
     </header>
 
     <div class="section">
@@ -259,14 +257,12 @@
     </div>
 
     <div class="section">
-        <h2>1. 不收集个人数据</h2>
-        <p>
-            Sidey 的设计初衷是保护隐私。开发者<strong>不会收集、存储或传输</strong>您的任何个人数据，具体包括：
-        </p>
+        <h2>1. 使用统计</h2>
+        <p>旁白无需注册账号，使用 Aptabase SDK 发送基本使用事件名称及标准技术信息，例如 App 和 macOS 版本、语言地区、设备型号和临时会话标识。这些统计事件不包含聊天信息、提示词、剪贴板内容或 API 密钥。</p>
         <ul>
-            <li>没有账号注册系统，不进行个人画像。</li>
-            <li>没有数据统计、追踪或使用情况分析。</li>
-            <li>不会向开发者的服务器发送任何身份识别信息。</li>
+            <li>仅在您于「设置 → 关于」中启用分享匿名使用数据时，才发送功能使用事件。</li>
+            <li>每日活跃事件不受该设置控制，旁白运行时可能在本地时间午夜发送。</li>
+            <li>更新后的版本通过 HTTPS 将统计发送至开发者自建的 AppStats 服务 <code>appstats.ct106.cc</code>；旧版本仍将统计发送至 <a href="https://aptabase.com/legal/privacy">Aptabase</a>。统计用于帮助开发者了解基本使用情况。</li>
         </ul>
     </div>
 
@@ -304,7 +300,7 @@
             <li><strong>辅助功能 (Accessibility)：</strong> 仅用于检测当前活动的应用程序。这使得 Sidey 能够根据您当前使用的应用提供“上下文感知”的提示词。</li>
             <li><strong>登录项：</strong> 可选权限，用于在您登录 Mac 时自动启动 Sidey。</li>
         </ul>
-        <p>除了与您选择的 AI 提供商进行通信外，Sidey 的大部分功能都在本地离线运行。</p>
+        <p>旁白的大部分功能在本地运行；AI 请求和使用统计需要网络通信。</p>
     </div>
 
     <div class="section">

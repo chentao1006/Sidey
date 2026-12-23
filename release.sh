@@ -73,6 +73,9 @@ if [ ! -f "${RESULT_DIR}/Sidey.dmg" ]; then
     exit 1
 fi
 
+# Open the Mac App Store archive in Xcode Organizer for manual distribution.
+./package-appstore.sh || exit $?
+
 # 3. Git Operations
 git add .
 git commit -m "chore: release version $NEW_VERSION (build $NEW_BUILD)"

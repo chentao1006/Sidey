@@ -6,10 +6,10 @@ import Aptabase
 import Combine
 
 enum AppAnalytics {
-    static let appKey = "A-US-3536295643"
+    static let appKey = "A-SH-90f81c06638f080a99b619e492ed5482"
 
     static func initialize() {
-        Aptabase.shared.initialize(appKey: appKey)
+        Aptabase.shared.initialize(appKey: appKey, with: InitOptions(host: "https://appstats.ct106.cc"))
     }
 
     static func trackEvent(_ name: String) {

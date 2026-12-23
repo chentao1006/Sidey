@@ -3,12 +3,12 @@
     <channel>
         <title>Sidey</title>
         <item>
-            <title>1.4.0</title>
-            <pubDate>Sun, 13 Dec 2026 11:18:56 +0800</pubDate>
-            <sparkle:version>49</sparkle:version>
-            <sparkle:shortVersionString>1.4.0</sparkle:shortVersionString>
+            <title>1.4.1</title>
+            <pubDate>Thu, 24 Dec 2026 07:38:30 +0800</pubDate>
+            <sparkle:version>50</sparkle:version>
+            <sparkle:shortVersionString>1.4.1</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/chentao1006/sidey/releases/download/v1.4.0/Sidey.dmg" length="5092668" type="application/octet-stream" sparkle:edSignature="tyP4ADN5W4X277Hqy7aFPCAdBltkfY3DLtTNhPxEZLYB7GbW9ydGwFnWE4NLQDLseincnHWB9E1JRsaPADZpCQ=="/>
+            <enclosure url="https://github.com/chentao1006/sidey/releases/download/v1.4.1/Sidey.dmg" length="5095043" type="application/octet-stream" sparkle:edSignature="hs+KpdSty2J8CocruUzTcU+f6xJ3+Dcq/6x0j+5Tp3whqpTomemT5ebjsypRQuzgxyPXquxHTnf59cRpGbShDQ=="/>
         </item>
     </channel>
 </rss>
