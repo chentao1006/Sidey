@@ -50,7 +50,6 @@
       "Rewrite, summarize and explain text without leaving your Mac app.": "Texte umschreiben, zusammenfassen und erklären, ohne deine Mac-App zu verlassen.",
       "Sidey is an AI assistant in your Mac menu bar. Open it with a shortcut, paste a paragraph or ask a question, then use an assistant configured for the app you are working in.": "Sidey ist ein KI-Assistent in deiner Mac-Menüleiste. Öffne ihn per Kurzbefehl, füge einen Absatz ein oder stelle eine Frage und nutze einen Assistenten für die gerade verwendete App.",
       "Use a shortcut to open a temporary assistant window beside your cursor without leaving the current app.": "Öffne mit einem Kurzbefehl ein temporäres Fenster am Zeiger, ohne die aktuelle App zu verlassen.",
-      "macOS 13 or later · Menu bar AI assistant": "macOS 13 oder neuer · KI in der Menüleiste",
       "Official product screenshot": "Offizieller Produkt-Screenshot (englische Oberfläche)",
       "Clipboard and context": "Zwischenablage und Kontext",
       "App-specific assistants": "App-spezifische Assistenten",
@@ -59,7 +58,10 @@
       "Paste text from the clipboard and use assistants suited to the active app.": "Füge Text aus der Zwischenablage ein und nutze passende Assistenten.",
       "Copy the text you need and paste it into Sidey.": "Kopiere den benötigten Text und füge ihn in Sidey ein.",
       "How do I use text from another app?": "Wie verwende ich Text aus einer anderen App?",
-      "Copy the desired text, open Sidey, and paste it to provide context for your request.": "Kopiere den gewünschten Text, öffne Sidey und füge ihn als Kontext für deine Anfrage ein."
+      "Copy the desired text, open Sidey, and paste it to provide context for your request.": "Kopiere den gewünschten Text, öffne Sidey und füge ihn als Kontext für deine Anfrage ein.",
+      "Menu bar AI assistant": "KI in der Menüleiste",
+      "What are the system requirements?": "Welche Systemanforderungen gibt es?",
+      "Sidey requires macOS 13 or later.": "Sidey benötigt macOS 13 oder neuer."
     }
   },
   "fr": {
@@ -113,7 +115,6 @@
       "Rewrite, summarize and explain text without leaving your Mac app.": "Réécrivez, résumez et expliquez un texte sans quitter votre app Mac.",
       "Sidey is an AI assistant in your Mac menu bar. Open it with a shortcut, paste a paragraph or ask a question, then use an assistant configured for the app you are working in.": "Sidey est un assistant IA dans la barre des menus du Mac. Ouvrez-le par raccourci, collez un paragraphe ou posez une question, puis utilisez un assistant configuré pour votre application.",
       "Use a shortcut to open a temporary assistant window beside your cursor without leaving the current app.": "Ouvrez par raccourci une fenêtre temporaire près du curseur sans quitter votre app.",
-      "macOS 13 or later · Menu bar AI assistant": "macOS 13 ou ultérieur · Assistant IA dans la barre des menus",
       "Official product screenshot": "Capture officielle (interface en anglais)",
       "Clipboard and context": "Presse-papiers et contexte",
       "App-specific assistants": "Assistants par application",
@@ -122,7 +123,10 @@
       "Paste text from the clipboard and use assistants suited to the active app.": "Collez le texte copié et utilisez des assistants adaptés à votre app.",
       "Copy the text you need and paste it into Sidey.": "Copiez le texte nécessaire et collez-le dans Sidey.",
       "How do I use text from another app?": "Comment utiliser le texte d’une autre app ?",
-      "Copy the desired text, open Sidey, and paste it to provide context for your request.": "Copiez le texte souhaité, ouvrez Sidey et collez-le pour fournir le contexte de votre demande."
+      "Copy the desired text, open Sidey, and paste it to provide context for your request.": "Copiez le texte souhaité, ouvrez Sidey et collez-le pour fournir le contexte de votre demande.",
+      "Menu bar AI assistant": "Assistant IA dans la barre des menus",
+      "What are the system requirements?": "Quelle est la configuration requise ?",
+      "Sidey requires macOS 13 or later.": "Sidey nécessite macOS 13 ou ultérieur."
     }
   },
   "es": {
@@ -176,7 +180,6 @@
       "Rewrite, summarize and explain text without leaving your Mac app.": "Reescribe, resume y explica textos sin salir de tu app del Mac.",
       "Sidey is an AI assistant in your Mac menu bar. Open it with a shortcut, paste a paragraph or ask a question, then use an assistant configured for the app you are working in.": "Sidey es un asistente de IA en la barra de menús del Mac. Ábrelo con un atajo, pega un párrafo o haz una pregunta y usa un asistente configurado para tu app.",
       "Use a shortcut to open a temporary assistant window beside your cursor without leaving the current app.": "Abre con un atajo una ventana temporal junto al cursor sin salir de tu app.",
-      "macOS 13 or later · Menu bar AI assistant": "macOS 13 o posterior · IA en la barra de menús",
       "Official product screenshot": "Captura oficial (interfaz en inglés)",
       "Clipboard and context": "Portapapeles y contexto",
       "App-specific assistants": "Asistentes específicos para cada app",
@@ -185,7 +188,10 @@
       "Paste text from the clipboard and use assistants suited to the active app.": "Pega texto del portapapeles y usa asistentes adecuados para tu app.",
       "Copy the text you need and paste it into Sidey.": "Copia el texto que necesitas y pégalo en Sidey.",
       "How do I use text from another app?": "¿Cómo uso texto de otra aplicación?",
-      "Copy the desired text, open Sidey, and paste it to provide context for your request.": "Copia el texto deseado, abre Sidey y pégalo como contexto para tu consulta."
+      "Copy the desired text, open Sidey, and paste it to provide context for your request.": "Copia el texto deseado, abre Sidey y pégalo como contexto para tu consulta.",
+      "Menu bar AI assistant": "IA en la barra de menús",
+      "What are the system requirements?": "¿Cuáles son los requisitos del sistema?",
+      "Sidey requires macOS 13 or later.": "Sidey requiere macOS 13 o posterior."
     }
   },
   "it": {
@@ -239,7 +245,6 @@
       "Rewrite, summarize and explain text without leaving your Mac app.": "Riscrivi, riassumi e spiega testi senza lasciare la tua app Mac.",
       "Sidey is an AI assistant in your Mac menu bar. Open it with a shortcut, paste a paragraph or ask a question, then use an assistant configured for the app you are working in.": "Sidey è un assistente IA nella barra dei menu del Mac. Aprilo con una scorciatoia, incolla un paragrafo o fai una domanda e usa un assistente configurato per la tua app.",
       "Use a shortcut to open a temporary assistant window beside your cursor without leaving the current app.": "Apri con una scorciatoia una finestra temporanea accanto al cursore senza lasciare l’app.",
-      "macOS 13 or later · Menu bar AI assistant": "macOS 13 o successivo · IA nella barra dei menu",
       "Official product screenshot": "Screenshot ufficiale (interfaccia in inglese)",
       "Clipboard and context": "Appunti e contesto",
       "App-specific assistants": "Assistenti specifici per app",
@@ -248,7 +253,10 @@
       "Paste text from the clipboard and use assistants suited to the active app.": "Incolla il testo dagli appunti e usa gli assistenti adatti alla tua app.",
       "Copy the text you need and paste it into Sidey.": "Copia il testo necessario e incollalo in Sidey.",
       "How do I use text from another app?": "Come posso usare il testo di un’altra app?",
-      "Copy the desired text, open Sidey, and paste it to provide context for your request.": "Copia il testo desiderato, apri Sidey e incollalo come contesto per la tua richiesta."
+      "Copy the desired text, open Sidey, and paste it to provide context for your request.": "Copia il testo desiderato, apri Sidey e incollalo come contesto per la tua richiesta.",
+      "Menu bar AI assistant": "IA nella barra dei menu",
+      "What are the system requirements?": "Quali sono i requisiti di sistema?",
+      "Sidey requires macOS 13 or later.": "Sidey richiede macOS 13 o successivo."
     }
   },
   "ja": {
@@ -302,7 +310,6 @@
       "Rewrite, summarize and explain text without leaving your Mac app.": "Macアプリを離れずに文章の書き換え・要約・解説。",
       "Sidey is an AI assistant in your Mac menu bar. Open it with a shortcut, paste a paragraph or ask a question, then use an assistant configured for the app you are working in.": "SideyはMacのメニューバーAIアシスタントです。ショートカットで開き、文章を貼り付けるか質問し、作業中のアプリ向けに設定したアシスタントを使えます。",
       "Use a shortcut to open a temporary assistant window beside your cursor without leaving the current app.": "ショートカットでカーソルのそばに一時ウィンドウを開き、アプリを離れずに使えます。",
-      "macOS 13 or later · Menu bar AI assistant": "macOS 13以降 · メニューバーAIアシスタント",
       "Official product screenshot": "公式スクリーンショット（英語UI）",
       "Clipboard and context": "クリップボードとコンテキスト",
       "App-specific assistants": "アプリ別アシスタント",
@@ -311,7 +318,10 @@
       "Paste text from the clipboard and use assistants suited to the active app.": "クリップボードから文章を貼り付け、アクティブなアプリ向けのアシスタントを使えます。",
       "Copy the text you need and paste it into Sidey.": "必要な文章をコピーしてSideyに貼り付けます。",
       "How do I use text from another app?": "別のアプリの文章を使うには？",
-      "Copy the desired text, open Sidey, and paste it to provide context for your request.": "必要な文章をコピーし、Sideyを開いて貼り付けると、質問のコンテキストとして使えます。"
+      "Copy the desired text, open Sidey, and paste it to provide context for your request.": "必要な文章をコピーし、Sideyを開いて貼り付けると、質問のコンテキストとして使えます。",
+      "Menu bar AI assistant": "メニューバーAIアシスタント",
+      "What are the system requirements?": "動作環境は？",
+      "Sidey requires macOS 13 or later.": "Sidey には macOS 13 以降が必要です。"
     }
   },
   "ko": {
@@ -365,7 +375,6 @@
       "Rewrite, summarize and explain text without leaving your Mac app.": "Mac 앱을 떠나지 않고 텍스트를 다시 쓰고 요약하고 설명하세요.",
       "Sidey is an AI assistant in your Mac menu bar. Open it with a shortcut, paste a paragraph or ask a question, then use an assistant configured for the app you are working in.": "Sidey는 Mac 메뉴 막대의 AI 도우미입니다. 단축키로 열어 문단을 붙여 넣거나 질문하고, 현재 앱에 맞게 설정한 도우미를 사용하세요.",
       "Use a shortcut to open a temporary assistant window beside your cursor without leaving the current app.": "단축키로 커서 옆에 임시 창을 열어 현재 앱을 떠나지 않고 사용하세요.",
-      "macOS 13 or later · Menu bar AI assistant": "macOS 13 이상 · 메뉴 막대 AI 도우미",
       "Official product screenshot": "공식 스크린샷 (영어 UI)",
       "Clipboard and context": "클립보드 및 맥락",
       "App-specific assistants": "앱별 도우미",
@@ -374,7 +383,10 @@
       "Paste text from the clipboard and use assistants suited to the active app.": "클립보드의 텍스트를 붙여 넣고 현재 앱에 맞는 도우미를 사용하세요.",
       "Copy the text you need and paste it into Sidey.": "필요한 텍스트를 복사해 Sidey에 붙여 넣으세요.",
       "How do I use text from another app?": "다른 앱의 텍스트는 어떻게 사용하나요?",
-      "Copy the desired text, open Sidey, and paste it to provide context for your request.": "원하는 텍스트를 복사한 뒤 Sidey를 열고 붙여 넣어 질문의 맥락으로 활용하세요."
+      "Copy the desired text, open Sidey, and paste it to provide context for your request.": "원하는 텍스트를 복사한 뒤 Sidey를 열고 붙여 넣어 질문의 맥락으로 활용하세요.",
+      "Menu bar AI assistant": "메뉴 막대 AI 도우미",
+      "What are the system requirements?": "시스템 요구 사항은 무엇인가요?",
+      "Sidey requires macOS 13 or later.": "Sidey는 macOS 13 이상이 필요합니다."
     }
   }
 }

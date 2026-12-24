@@ -47,6 +47,10 @@ for p in paths:
     data=json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>',text,re.S)[1])
     assert data['url']==HOST+ROUTES[code] and data['inLanguage']==code and data['@type']=='SoftwareApplication'
     assert 'offers' not in data
+    hero=text.split('<section class="hero">',1)[1].split('</section>',1)[0]
+    faq=text.split('<section class="faq"',1)[1].split('</section>',1)[0]
+    assert 'macOS 13' not in hero and 'macOS 13' in faq,p
+    assert data['operatingSystem']=='macOS 13 or later',p
 urls=[n.text for n in ET.parse(ROOT/'sitemap.xml').findall('.//{*}loc')]
 assert len(urls)==len(set(urls))
 assert all(HOST+path in urls for path in ROUTES.values())
