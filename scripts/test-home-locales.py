@@ -36,7 +36,8 @@ for p in paths:
             if a.get(key,'').startswith('/'):
                 target=ROOT/dest.lstrip('/')
                 assert target.exists(),(p,target)
-    download_buttons=[a for a in page.attrs('a') if 'button' in a.get('class','').split()]
+    download_buttons=[a for a in page.attrs('a') if 'appstore-link' in a.get('class','').split()]
+    assert len([a for a in page.attrs('img') if a.get('src')=='/assets/store/mac-app-store.svg'])==2,p
     assert len(download_buttons)==2 and all(a.get('href')=='https://apps.apple.com/app/sidey/id6760834274' for a in download_buttons),p
     assert not any('github.com/chentao1006/sidey' in a.get('href','').lower() for a in page.attrs('a')),p
     assert not any(value in text for value in ('Mac App Store (paid)', 'Mac App Store（付费）', 'Free direct download', '免费下载', 'The direct-download edition', '官网下载版')),p

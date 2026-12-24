@@ -161,7 +161,7 @@ def render(lang, is_root=False):
         page=re.sub(r'<script>\s*const translations = .*?</script>','',page,count=1,flags=re.S)
         if lang=='zh':
             page=page.replace('/guides/en/','/guides/zh-hans/').replace('/Resources/AppStore/en-US/','/Resources/AppStore/zh-Hans/')
-            page=page.replace(' lang="zh"',' lang="zh-Hans"')
+            page=page.replace(' lang="zh"',' lang="zh-Hans"').replace('Download on the Mac App Store','从 Mac App Store 下载')
         def jsonld(m):
             data=json.loads(m[1])
             if data['@type']=='FAQPage' and lang!='en': return ''
@@ -185,9 +185,6 @@ def render(lang, is_root=False):
         prev,nxt,nav,product=extra['controls']
         for a,b in [('Previous screenshot',prev),('Next screenshot',nxt),('Screenshot navigation',nav),('Previous slide',prev),('Next slide',nxt),('Download on the Mac App Store',extra['get']),('Download on the App Store',extra['get'])]:
             page=re.sub(r'((?:aria-label|alt)=")'+re.escape(a)+r'"',lambda m:m[1]+escape(b,quote=True)+'"',page)
-        # Apple provides a screenshot asset on the existing page; keep it and add a visible local CTA.
-        page=re.sub(r'(<a\b(?=[^>]*class="(?:appstore-link|store-badge)")(?=[^>]*href="https://apps\.apple\.com)[^>]*>)(.*?)(</a>)',lambda m:m[1]+m[2]+f'<span class="local-store-label">{escape(extra["get"])}</span>'+m[3],page,flags=re.S)
-        page=page.replace('</style>','.local-store-label{display:block;font-size:.82rem;font-weight:600;margin-top:.35rem;text-align:center}\n</style>',1)
     page=common_head(page,lang,title,desc).replace('</head>',LANGUAGE_SELECTOR+'</head>',1)
     if is_root:
         page=page.replace('</head>',ROOT_REDIRECT.replace('__LANGUAGE_ROUTES__',json.dumps({k:v[1] for k,v in LANGS.items()}))+'</head>',1)
