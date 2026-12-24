@@ -36,7 +36,10 @@ for p in paths:
             if a.get(key,'').startswith('/'):
                 target=ROOT/dest.lstrip('/')
                 assert target.exists(),(p,target)
-    assert 'https://apps.apple.com/app/sidey/id6760834274' in text and 'https://github.com/chentao1006/Sidey/releases/latest' in text
+    download_buttons=[a for a in page.attrs('a') if 'button' in a.get('class','').split()]
+    assert len(download_buttons)==2 and all(a.get('href')=='https://apps.apple.com/app/sidey/id6760834274' for a in download_buttons),p
+    assert not any('github.com/chentao1006/sidey' in a.get('href','').lower() for a in page.attrs('a')),p
+    assert not any(value in text for value in ('Mac App Store (paid)', 'Mac App Store（付费）', 'Free direct download', '免费下载', 'The direct-download edition', '官网下载版')),p
     assert 'carouselTrack' not in text and 'const translations =' not in text
     assert len([a for a in page.attrs('img') if '/assets/site/' in a.get('src','')])==4
     assert len([a for a in page.attrs('a') if 'data-home-locale' in a])==8
