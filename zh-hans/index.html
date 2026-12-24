@@ -5,18 +5,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>旁白 Sidey - 轻量、按应用感知的 macOS AI 助手</title>
-    <meta name="keywords" content="Sidey, macOS AI assistant, menu bar popover, cursor popover, lightweight AI assistant, app aware AI, context aware AI, menu bar AI, selection assistant">
+
     <meta name="robots" content="index, follow">
     <meta name="author" content="chentao1006">
-    <link rel="icon" href="/Resources/AppIcon.png">
+    <link rel="icon" href="/assets/site/icon.webp">
 
     <meta property="og:type" content="website">
-    <meta property="og:image" content="https://sidey.ct106.com/Resources/menu-bar-flow.png">
+    <meta property="og:image" content="https://sidey.ct106.com/Resources/AppStore/zh-Hans/01-QuickPanel.png">
+    <meta property="og:image:width" content="2880">
+    <meta property="og:image:height" content="1800">
     <meta property="og:site_name" content="Sidey">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:image" content="https://sidey.ct106.com/Resources/menu-bar-flow.png">
+    <meta name="twitter:image" content="https://sidey.ct106.com/Resources/AppStore/zh-Hans/01-QuickPanel.png">
 
-    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sidey", "alternateName": "旁白", "applicationCategory": "UtilitiesApplication", "operatingSystem": "macOS", "description": "旁白 Sidey 提供轻量菜单栏浮窗和随光标出现的临时浮窗，面向当前应用里的短任务，可按应用配置不同助手，并支持自定义 AI 服务。", "image": "https://sidey.ct106.com/Resources/menu-bar-flow.png", "url": "https://sidey.ct106.com/zh-hans/", "downloadUrl": "https://apps.apple.com/app/sidey/id6760834274", "sameAs": ["https://github.com/chentao1006/Sidey", "https://apps.apple.com/app/sidey/id6760834274"], "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Person", "name": "chentao1006"}, "inLanguage": "zh-Hans"}</script>
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sidey", "alternateName": "旁白", "applicationCategory": "UtilitiesApplication", "operatingSystem": "macOS 13 or later", "description": "旁白 Sidey 提供轻量菜单栏浮窗和随光标出现的临时浮窗，面向当前应用里的短任务，可按应用配置不同助手，并支持自定义 AI 服务。", "image": "https://sidey.ct106.com/Resources/AppStore/zh-Hans/01-QuickPanel.png", "url": "https://sidey.ct106.com/zh-hans/", "downloadUrl": "https://apps.apple.com/app/sidey/id6760834274", "sameAs": ["https://github.com/chentao1006/Sidey", "https://apps.apple.com/app/sidey/id6760834274"], "author": {"@type": "Person", "name": "chentao1006"}, "inLanguage": "zh-Hans"}</script>
 
 
     <style>
@@ -505,20 +507,6 @@
             color: var(--text);
         }
 
-        body.lang-en [lang="zh"],
-        body.lang-zh [lang="en"] {
-            display: none !important;
-        }
-
-        body.lang-en [lang="en"],
-        body.lang-zh [lang="zh"] {
-            display: revert;
-        }
-
-        body.lang-en [lang="en"].inline,
-        body.lang-zh [lang="zh"].inline {
-            display: inline;
-        }
 
         @media (max-width: 860px) {
             .nav {
@@ -563,6 +551,33 @@
             }
         }
 
+        .hero { padding: 68px 0 48px; background: radial-gradient(ellipse at 80% 10%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 55%); }
+        .hero-grid { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: clamp(22px, 4vw, 54px); }
+        .hero-visual, .screen-card { margin: 0; min-width: 0; }
+        .hero-visual img, .screen-card img { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+        figcaption { margin-top: 12px; font-size: .88rem; color: var(--muted); text-align: center; }
+        .screen-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+        .media-section { padding: 0 0 48px; }
+        .feature-card { border-radius: 14px; }
+        .nav-links > a { display: inline-block !important; white-space: normal; }
+        .nav-links { gap: clamp(10px, 1.6vw, 18px); }
+        .button { text-align: center; height: auto; padding: 10px 18px; line-height: 1.35; }
+        :focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+        section[id] { scroll-margin-top: 115px; }
+        @media(max-width: 860px) {
+            .nav { height: auto; padding-block: 12px; flex-wrap: wrap; gap: 8px; }
+            .nav-links { flex-wrap: wrap; width: 100%; gap: 10px 14px; font-size: .82rem; }
+            .locale-menu { margin-left: auto; }
+            .locale-menu .locale-options { max-height: 65vh; overflow: auto; }
+            .hero { padding: 40px 0 32px; }
+            .hero-grid, .screen-grid { grid-template-columns: minmax(0,1fr); }
+            .hero-actions { margin-top: 22px; }
+            .hero-visual { margin-top: 4px; }
+            .screen-card { margin-bottom: 10px; }
+        }
+        @media(prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; } }
+
+
     .locale-menu { position: relative; flex: none; color: var(--text); border: 0; padding: 0; background: transparent; }
     .locale-menu summary { cursor: pointer; list-style: none; font-size: .9rem; font-weight: 600; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--border, var(--border-color)); line-height: 1.55; background: var(--surface); }
     .locale-menu summary::-webkit-details-marker { display: none; }
@@ -601,21 +616,21 @@ document.addEventListener('click', event => {
 <body class="lang-zh">
     <div class="page">
         <header class="site-header">
-            <nav class="container nav" aria-label="Primary navigation">
-                <a href="/zh-hans/" class="brand" aria-label="Sidey home">
-                    <img src="/Resources/AppIcon.png" alt="" width="32" height="32">
+            <nav class="container nav">
+                <a href="/zh-hans/" class="brand">
+                    <img src="/assets/site/icon.webp" alt="" width="32" height="32">
 
-                    <span lang="zh" class="inline">旁白</span>
+                    <span lang="zh-Hans" class="inline">旁白</span>
                 </a>
                 <div class="nav-links">
 
-                    <a href="#features" lang="zh">功能</a>
+                    <a href="#features" lang="zh-Hans">功能</a>
 
-                    <a href="#workflow" lang="zh">工作流</a>
+                    <a href="#workflow" lang="zh-Hans">工作流</a>
 
-                    <a href="#faq" lang="zh">常见问题</a>
+                    <a href="#faq" lang="zh-Hans">常见问题</a>
 
-                    <a href="/guides/zh-hans/" class="guide-nav" lang="zh">使用指南</a>
+                    <a href="/guides/zh-hans/" class="guide-nav" lang="zh-Hans">使用指南</a>
                     <a class="guide-nav" href="/blog/zh-hans/" hreflang="zh-Hans">文章</a>
                     <details class="locale-menu"><summary aria-label="选择语言">中文</summary><div class="locale-options"><a href="/en/" data-home-locale="en" lang="en" hreflang="en">English</a><a href="/zh-hans/" data-home-locale="zh" lang="zh-Hans" hreflang="zh-Hans" aria-current="page">中文</a><a href="/de/" data-home-locale="de" lang="de" hreflang="de">Deutsch</a><a href="/fr/" data-home-locale="fr" lang="fr" hreflang="fr">Français</a><a href="/es/" data-home-locale="es" lang="es" hreflang="es">Español</a><a href="/it/" data-home-locale="it" lang="it" hreflang="it">Italiano</a><a href="/ja/" data-home-locale="ja" lang="ja" hreflang="ja">日本語</a><a href="/ko/" data-home-locale="ko" lang="ko" hreflang="ko">한국어</a></div></details>
                 </div>
@@ -627,42 +642,27 @@ document.addEventListener('click', event => {
                 <div class="container hero-grid">
                     <div>
 
-                        <h1 lang="zh">一款用于 macOS 菜单栏和应用上下文的轻量 AI 助手。</h1>
+<p class="eyebrow" lang="zh-Hans">macOS 13 及以上 · 菜单栏 AI 助手</p>
 
-                        <p class="lead" lang="zh">旁白可从菜单栏打开，也可作为随光标出现的临时浮窗，处理工作中随手出现的小任务：解释一段内容、改写一句话、处理选中文本，或调用为当前应用准备好的专属助手。</p>
+                        <h1 lang="zh-Hans">改写、总结、解释文字，不必离开当前 Mac 应用。</h1>
+
+                        <p class="lead" lang="zh-Hans">旁白是 Mac 菜单栏 AI 助手。用快捷键唤起，粘贴一段文字或直接提问，还可按当前应用调用你配置的专属助手。</p>
                         <div class="hero-actions">
-                            <a href="https://apps.apple.com/app/sidey/id6760834274" class="appstore-link" rel="noopener" aria-label="Download on the Mac App Store">
-
-                                <img src="https://developer.apple.com/app-store/marketing/guidelines/images/badge-download-on-the-mac-app-store.svg" alt="App Store 下载" lang="zh" class="inline">
-                            </a>
-                        </div>
+<a class="button primary" href="https://apps.apple.com/app/sidey/id6760834274" rel="noopener">
+<span lang="zh-Hans">Mac App Store（付费）</span></a>
+<a class="button" href="https://github.com/chentao1006/Sidey/releases/latest" rel="noopener">
+<span lang="zh-Hans">免费下载</span></a></div>
                     </div>
-                    <aside class="hero-card" aria-label="Product highlights">
-
-                        <h2 lang="zh">界面克制，回答贴近场景</h2>
-                        <ul>
-
-                            <li lang="zh">菜单栏浮窗触手可及，但不会接管你的桌面。</li>
-
-                            <li lang="zh">不同应用可以绑定不同助手、提示词和回答风格。</li>
-
-                            <li lang="zh">按需使用选中文本、剪贴板和当前应用上下文。</li>
-                        </ul>
-                    </aside>
+                    <figure class="hero-visual"><img lang="zh-Hans" src="/assets/site/01-QuickPanel-zh.webp" alt="" width="960" height="600" fetchpriority="high">
+<figcaption lang="zh-Hans">官方产品截图</figcaption></figure>
                 </div>
             </section>
 
             <section class="media-section" aria-label="Sidey screenshots">
                 <div class="container">
-                    <div class="carousel">
-                        <div class="carousel-track" id="carouselTrack"></div>
-                        <div class="carousel-dots" id="carouselDots" aria-label="Screenshot navigation"></div>
-                        <button class="carousel-nav prev" type="button" onclick="moveSlide(-1, true)" aria-label="Previous screenshot">‹</button>
-                        <button class="carousel-nav next" type="button" onclick="moveSlide(1, true)" aria-label="Next screenshot">›</button>
-                        <noscript>
-                            <img src="/Resources/menu-bar-flow.png" alt="Sidey menu bar assistant flow on macOS">
-                        </noscript>
-                    </div>
+                    <div class="screen-grid"><figure class="screen-card"><img lang="zh-Hans" src="/assets/site/02-Clipboard-zh.webp" alt="" width="960" height="600" loading="lazy">
+<figcaption lang="zh-Hans">剪贴板与上下文</figcaption></figure><figure class="screen-card"><img lang="zh-Hans" src="/assets/site/06-Assistants-zh.webp" alt="" width="960" height="600" loading="lazy">
+<figcaption lang="zh-Hans">按应用配置的专属助手</figcaption></figure></div>
                 </div>
             </section>
 
@@ -670,52 +670,52 @@ document.addEventListener('click', event => {
                 <div class="container">
                     <div class="section-header">
 
-                        <h2 lang="zh">为短任务和应用场景而设计。</h2>
+                        <h2 lang="zh-Hans">为短任务和应用场景而设计。</h2>
 
-                        <p lang="zh">旁白不会把自己变成另一个沉重聊天窗口。关键是：在合适的应用里，用合适的助手，带上合适的上下文。</p>
+                        <p lang="zh-Hans">旁白不会把自己变成另一个沉重聊天窗口。关键是：在合适的应用里，用合适的助手，带上合适的上下文。</p>
                     </div>
                     <div class="feature-grid">
                         <article class="feature-card">
 
-                            <h3 lang="zh">菜单栏浮窗</h3>
+                            <h3 lang="zh-Hans">菜单栏浮窗</h3>
 
-                            <p lang="zh">从菜单栏唤起旁白，在聚焦的小浮窗里完成请求，然后回到原来的应用。</p>
+                            <p lang="zh-Hans">从菜单栏唤起旁白，在聚焦的小浮窗里完成请求，然后回到原来的应用。</p>
                         </article>
                         <article class="feature-card">
 
-                            <h3 lang="zh">上下文来自当前位置</h3>
+                            <h3 lang="zh-Hans">上下文来自当前位置</h3>
 
-                            <p lang="zh">利用选中文本、剪贴板和当前应用信息，让助手从眼前内容开始回答。</p>
+                            <p lang="zh-Hans">粘贴剪贴板中的文字，使用适合当前应用的助手。官网下载版在获得辅助功能权限后还可捕获选中文本。</p>
                         </article>
                         <article class="feature-card">
 
-                            <h3 lang="zh">随光标浮窗</h3>
+                            <h3 lang="zh-Hans">随光标浮窗</h3>
 
-                            <p lang="zh">选中文字或按下快捷键，即可在光标旁打开临时助手浮窗，无需离开当前应用。</p>
+                            <p lang="zh-Hans">用快捷键在光标旁打开临时助手浮窗，无需离开当前应用。</p>
                         </article>
                         <article class="feature-card">
 
-                            <h3 lang="zh">助手跟着应用变化</h3>
+                            <h3 lang="zh-Hans">助手跟着应用变化</h3>
 
-                            <p lang="zh">代码应用里可以是审阅助手，浏览器里可以是总结助手，写作应用里可以是编辑助手。</p>
+                            <p lang="zh-Hans">代码应用里可以是审阅助手，浏览器里可以是总结助手，写作应用里可以是编辑助手。</p>
                         </article>
                         <article class="feature-card">
 
-                            <h3 lang="zh">灵活的 AI 服务</h3>
+                            <h3 lang="zh-Hans">灵活的 AI 服务</h3>
 
-                            <p lang="zh">可使用内置公共服务，也可配置自己的 API Key、接口地址和协议格式。</p>
+                            <p lang="zh-Hans">可使用内置公共服务，也可配置自己的 API Key、接口地址和协议格式。</p>
                         </article>
                         <article class="feature-card">
 
-                            <h3 lang="zh">iCloud 同步</h3>
+                            <h3 lang="zh-Hans">iCloud 同步</h3>
 
-                            <p lang="zh">通过 Apple ID 在多台 Mac 间同步助手设置和提示词。</p>
+                            <p lang="zh-Hans">通过 Apple ID 在多台 Mac 间同步助手设置和提示词。</p>
                         </article>
                         <article class="feature-card">
 
-                            <h3 lang="zh">原生 macOS 体验</h3>
+                            <h3 lang="zh-Hans">原生 macOS 体验</h3>
 
-                            <p lang="zh">围绕快捷键、辅助功能权限、菜单栏和窗口级工作流设计。</p>
+                            <p lang="zh-Hans">围绕快捷键、辅助功能权限、菜单栏和窗口级工作流设计。</p>
                         </article>
                     </div>
                 </div>
@@ -725,26 +725,26 @@ document.addEventListener('click', event => {
                 <div class="container">
                     <div class="section-header">
 
-                        <h2 lang="zh">轻到可以随手使用。</h2>
+                        <h2 lang="zh-Hans">轻到可以随手使用。</h2>
                     </div>
                     <div class="steps">
                         <article class="step">
 
-                            <h3 lang="zh">从当前应用开始</h3>
+                            <h3 lang="zh-Hans">从当前应用开始</h3>
 
-                            <p lang="zh">旁白知道当前活动应用，并展示更适合该应用的助手。</p>
+                            <p lang="zh-Hans">旁白知道当前活动应用，并展示更适合该应用的助手。</p>
                         </article>
                         <article class="step">
 
-                            <h3 lang="zh">只带必要上下文</h3>
+                            <h3 lang="zh-Hans">只带必要上下文</h3>
 
-                            <p lang="zh">针对具体任务发送选中文本或剪贴板内容。</p>
+                            <p lang="zh-Hans">针对具体任务发送选中文本或剪贴板内容。</p>
                         </article>
                         <article class="step">
 
-                            <h3 lang="zh">完成后回到工作</h3>
+                            <h3 lang="zh-Hans">完成后回到工作</h3>
 
-                            <p lang="zh">拿到结果后继续留在原应用里，不需要维护另一个工作空间。</p>
+                            <p lang="zh-Hans">拿到结果后继续留在原应用里，不需要维护另一个工作空间。</p>
                         </article>
                     </div>
                 </div>
@@ -754,32 +754,32 @@ document.addEventListener('click', event => {
                 <div class="container">
                     <div class="section-header">
 
-                        <h2 lang="zh">常见问题</h2>
+                        <h2 lang="zh-Hans">常见问题</h2>
                     </div>
                     <div class="faq-list">
                         <details>
                             <summary>
 
-                                <span lang="zh">旁白是免费的吗？</span>
+                                <span lang="zh-Hans">旁白是免费的吗？</span>
                             </summary>
 
-                            <p lang="zh">旁白可使用带限制的公共 AI 服务。你也可以配置自己的 AI 服务商，实际用量以服务商规则为准。</p>
+                            <p lang="zh-Hans">开源直接下载版免费。Mac App Store 版为付费应用，价格以当地商店为准。内置公共 AI 服务有使用限制，自行配置的 AI 服务商可能另行收费。</p>
                         </details>
                         <details>
                             <summary>
 
-                                <span lang="zh">支持哪些 AI 服务商？</span>
+                                <span lang="zh-Hans">支持哪些 AI 服务商？</span>
                             </summary>
 
-                            <p lang="zh">旁白支持 OpenAI 兼容接口，也支持 Anthropic Claude、Google Gemini 和 Ollama 的原生格式。</p>
+                            <p lang="zh-Hans">旁白支持 OpenAI 兼容接口，也支持 Anthropic Claude、Google Gemini 和 Ollama 的原生格式。</p>
                         </details>
                         <details>
                             <summary>
 
-                                <span lang="zh">为什么需要辅助功能权限？</span>
+                                <span lang="zh-Hans">为什么需要辅助功能权限？</span>
                             </summary>
 
-                            <p lang="zh">辅助功能权限用于识别当前应用和捕获选中文本，帮助旁白理解上下文。该权限用于本地 Mac 交互。</p>
+                            <p lang="zh-Hans">官网下载版获得辅助功能权限后可捕获选中文字；Mac App Store 版请复制文字后粘贴到旁白。</p>
                         </details>
                     </div>
                 </div>
@@ -788,15 +788,14 @@ document.addEventListener('click', event => {
             <section class="final-cta">
                 <div class="container">
 
-                    <h2 lang="zh">让 AI 出现在小任务发生的地方。</h2>
+                    <h2 lang="zh-Hans">让 AI 出现在小任务发生的地方。</h2>
 
-                    <p lang="zh">安装旁白，为常用应用配置合适助手，然后在真正需要时再唤起它。</p>
+                    <p lang="zh-Hans">安装旁白，为常用应用配置合适助手，然后在真正需要时再唤起它。</p>
                     <div class="hero-actions">
-                        <a href="https://apps.apple.com/app/sidey/id6760834274" class="appstore-link" rel="noopener" aria-label="Download on the Mac App Store">
-
-                            <img src="https://developer.apple.com/app-store/marketing/guidelines/images/badge-download-on-the-mac-app-store.svg" alt="App Store 下载" lang="zh" class="inline">
-                        </a>
-                    </div>
+<a class="button primary" href="https://apps.apple.com/app/sidey/id6760834274" rel="noopener">
+<span lang="zh-Hans">Mac App Store（付费）</span></a>
+<a class="button" href="https://github.com/chentao1006/Sidey/releases/latest" rel="noopener">
+<span lang="zh-Hans">免费下载</span></a></div>
                 </div>
             </section>
         </main>
@@ -805,11 +804,11 @@ document.addEventListener('click', event => {
             <div class="container footer-row">
                 <p>
 
-                    <span lang="zh">© 2026 旁白，由 chentao1006 打造。</span>
+                    <span lang="zh-Hans">© 2026 旁白，由 chentao1006 打造。</span>
                 </p>
                 <div class="footer-links">
 
-                    <a href="/privacy.html" lang="zh">隐私</a>
+                    <a href="/privacy.html" lang="zh-Hans">隐私</a>
                     <a href="https://github.com/chentao1006/Sidey" rel="noopener">GitHub</a>
                 </div>
             </div>
@@ -817,113 +816,7 @@ document.addEventListener('click', event => {
 </footer>
     </div>
 
-    <script>
-const screenshots = {
-            en: [
-                {
-                    src: "/Resources/menu-bar-flow.png",
-                    alt: "Sidey menu bar assistant flow on macOS"
-                },
-                {
-                    src: "/Resources/side-icon-en.jpg",
-                    alt: "Sidey companion icon beside an active macOS window"
-                },
-                {
-                    src: "/Resources/Screenshot-en.jpg",
-                    alt: "Sidey assistant window with app-specific prompts"
-                },
-                {
-                    src: "/Resources/side-window-en.jpg",
-                    alt: "Sidey regular window mode on macOS"
-                },
-                {
-                    src: "/Resources/auto-assistant-en.png",
-                    alt: "Sidey auto assistant creation screen"
-                }
-            ],
-            zh: [
-                {
-                    src: "/Resources/menu-bar-flow.png",
-                    alt: "旁白菜单栏助手流程截图"
-                },
-                {
-                    src: "/Resources/side-icon-cn.jpg",
-                    alt: "旁白随窗图标截图"
-                },
-                {
-                    src: "/Resources/Screenshot-cn.jpg",
-                    alt: "旁白助手窗口截图"
-                },
-                {
-                    src: "/Resources/side-window-cn.jpg",
-                    alt: "旁白普通窗口模式截图"
-                },
-                {
-                    src: "/Resources/auto-assistent-cn.png",
-                    alt: "旁白自动创建助手截图"
-                }
-            ]
-        };
 
-        let currentSlide = 0;
-        const currentLang = "zh";
-        let timer;
-
-        function resetTimer() {
-            clearInterval(timer);
-            timer = setInterval(() => moveSlide(1), 5500);
-        }
-
-        function initCarousel() {
-            const track = document.getElementById("carouselTrack");
-            const dots = document.getElementById("carouselDots");
-            track.innerHTML = "";
-            dots.innerHTML = "";
-
-            screenshots[currentLang].forEach((image, index) => {
-                const slide = document.createElement("div");
-                slide.className = "carousel-slide";
-                slide.innerHTML = `<img src="${image.src}" alt="${image.alt}" loading="${index === 0 ? "eager" : "lazy"}">`;
-                track.appendChild(slide);
-
-                const dot = document.createElement("button");
-                dot.type = "button";
-                dot.className = `dot ${index === 0 ? "active" : ""}`;
-                dot.setAttribute("aria-label", `Show screenshot ${index + 1}`);
-                dot.onclick = () => goToSlide(index);
-                dots.appendChild(dot);
-            });
-
-            updateCarousel();
-            resetTimer();
-        }
-
-        function updateCarousel() {
-            const track = document.getElementById("carouselTrack");
-            if (track) {
-                track.style.transform = `translateX(-${currentSlide * 100}%)`;
-            }
-
-            document.querySelectorAll(".dot").forEach((dot, index) => {
-                dot.classList.toggle("active", index === currentSlide);
-            });
-        }
-
-        function moveSlide(step, isManual = false) {
-            const total = screenshots[currentLang].length;
-            currentSlide = (currentSlide + step + total) % total;
-            updateCarousel();
-            if (isManual) resetTimer();
-        }
-
-        function goToSlide(index) {
-            currentSlide = index;
-            updateCarousel();
-            resetTimer();
-        }
-
-        initCarousel();
-    </script>
 <!-- Cloudflare Web Analytics -->
 <script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "dea2bf912ec74ac4ba4a43c859fbfd08"}'></script>
 <!-- End Cloudflare Web Analytics -->

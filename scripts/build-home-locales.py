@@ -158,14 +158,15 @@ def render(lang, is_root=False):
         page=page.replace('<body class="lang-en">',f'<body class="lang-{lang}">',1)
         if lang != 'en':
             page=page.replace('<a href="/" class="brand"',f'<a href="{LANGS[lang][1]}" class="brand"',1)
-        page=re.sub(r'        const translations = \{.*?^        \};\s*','',page,count=1,flags=re.S|re.M)
-        page=page.replace('let currentLang = "en";',f'const currentLang = "{lang if not extra else "en"}";',1)
-        page=re.sub(r'        function updateMeta\(lang\) \{.*?(?=    </script>)','        initCarousel();\n',page,count=1,flags=re.S)
+        page=re.sub(r'<script>\s*const translations = .*?</script>','',page,count=1,flags=re.S)
+        if lang=='zh':
+            page=page.replace('/guides/en/','/guides/zh-hans/').replace('/Resources/AppStore/en-US/','/Resources/AppStore/zh-Hans/')
+            page=page.replace(' lang="zh"',' lang="zh-Hans"')
         def jsonld(m):
             data=json.loads(m[1])
             if data['@type']=='FAQPage' and lang!='en': return ''
             if data['@type']=='SoftwareApplication':
-                data.update(url=HOST+('/' if lang=='en' else LANGS[lang][1]),description=desc,inLanguage=LANGS[lang][0])
+                data.update(url=HOST+('/' if lang=='en' else LANGS[lang][1]),description=desc,inLanguage=LANGS[lang][0],image=HOST+'/Resources/AppStore/'+('zh-Hans' if lang=='zh' else 'en-US')+'/01-QuickPanel.png')
             return '<script type="application/ld+json">'+json.dumps(data,ensure_ascii=False).replace('<','\\u003c')+'</script>'
         page=re.sub(r'<script type="application/ld\+json">\s*(.*?)\s*</script>',jsonld,page,flags=re.S)
     else:

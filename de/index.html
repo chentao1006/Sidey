@@ -5,18 +5,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sidey – KI-Assistent für die Mac-Menüleiste</title>
-    <meta name="keywords" content="Sidey, macOS AI assistant, menu bar popover, cursor popover, lightweight AI assistant, app aware AI, context aware AI, menu bar AI, selection assistant">
+
     <meta name="robots" content="index, follow">
     <meta name="author" content="chentao1006">
-    <link rel="icon" href="/Resources/AppIcon.png">
+    <link rel="icon" href="/assets/site/icon.webp">
 
     <meta property="og:type" content="website">
-    <meta property="og:image" content="https://sidey.ct106.com/Resources/menu-bar-flow.png">
+    <meta property="og:image" content="https://sidey.ct106.com/Resources/AppStore/en-US/01-QuickPanel.png">
+    <meta property="og:image:width" content="2880">
+    <meta property="og:image:height" content="1800">
     <meta property="og:site_name" content="Sidey">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:image" content="https://sidey.ct106.com/Resources/menu-bar-flow.png">
+    <meta name="twitter:image" content="https://sidey.ct106.com/Resources/AppStore/en-US/01-QuickPanel.png">
 
-    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sidey", "alternateName": "旁白", "applicationCategory": "UtilitiesApplication", "operatingSystem": "macOS", "description": "Sidey is a lightweight macOS AI assistant with menu bar and cursor popovers for quick tasks inside the app you are using, with app-aware assistants and custom AI providers.", "image": "https://sidey.ct106.com/Resources/menu-bar-flow.png", "url": "https://sidey.ct106.com/de/", "downloadUrl": "https://apps.apple.com/app/sidey/id6760834274", "sameAs": ["https://github.com/chentao1006/Sidey", "https://apps.apple.com/app/sidey/id6760834274"], "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Person", "name": "chentao1006"}, "inLanguage": "de"}</script>
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sidey", "alternateName": "旁白", "applicationCategory": "UtilitiesApplication", "operatingSystem": "macOS 13 or later", "description": "Sidey is a lightweight macOS AI assistant with menu bar and cursor popovers for quick tasks inside the app you are using, with app-aware assistants and custom AI providers.", "image": "https://sidey.ct106.com/Resources/AppStore/en-US/01-QuickPanel.png", "url": "https://sidey.ct106.com/de/", "downloadUrl": "https://apps.apple.com/app/sidey/id6760834274", "sameAs": ["https://github.com/chentao1006/Sidey", "https://apps.apple.com/app/sidey/id6760834274"], "author": {"@type": "Person", "name": "chentao1006"}, "inLanguage": "de"}</script>
 
 
     <style>
@@ -505,20 +507,6 @@
             color: var(--text);
         }
 
-        body.lang-en [lang="zh"],
-        body.lang-zh [lang="de"] {
-            display: none !important;
-        }
-
-        body.lang-en [lang="de"],
-        body.lang-zh [lang="zh"] {
-            display: revert;
-        }
-
-        body.lang-en [lang="de"].inline,
-        body.lang-zh [lang="zh"].inline {
-            display: inline;
-        }
 
         @media (max-width: 860px) {
             .nav {
@@ -563,6 +551,33 @@
             }
         }
 
+        .hero { padding: 68px 0 48px; background: radial-gradient(ellipse at 80% 10%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 55%); }
+        .hero-grid { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: clamp(22px, 4vw, 54px); }
+        .hero-visual, .screen-card { margin: 0; min-width: 0; }
+        .hero-visual img, .screen-card img { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+        figcaption { margin-top: 12px; font-size: .88rem; color: var(--muted); text-align: center; }
+        .screen-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+        .media-section { padding: 0 0 48px; }
+        .feature-card { border-radius: 14px; }
+        .nav-links > a { display: inline-block !important; white-space: normal; }
+        .nav-links { gap: clamp(10px, 1.6vw, 18px); }
+        .button { text-align: center; height: auto; padding: 10px 18px; line-height: 1.35; }
+        :focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+        section[id] { scroll-margin-top: 115px; }
+        @media(max-width: 860px) {
+            .nav { height: auto; padding-block: 12px; flex-wrap: wrap; gap: 8px; }
+            .nav-links { flex-wrap: wrap; width: 100%; gap: 10px 14px; font-size: .82rem; }
+            .locale-menu { margin-left: auto; }
+            .locale-menu .locale-options { max-height: 65vh; overflow: auto; }
+            .hero { padding: 40px 0 32px; }
+            .hero-grid, .screen-grid { grid-template-columns: minmax(0,1fr); }
+            .hero-actions { margin-top: 22px; }
+            .hero-visual { margin-top: 4px; }
+            .screen-card { margin-bottom: 10px; }
+        }
+        @media(prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; } }
+
+
     .locale-menu { position: relative; flex: none; color: var(--text); border: 0; padding: 0; background: transparent; }
     .locale-menu summary { cursor: pointer; list-style: none; font-size: .9rem; font-weight: 600; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--border, var(--border-color)); line-height: 1.55; background: var(--surface); }
     .locale-menu summary::-webkit-details-marker { display: none; }
@@ -602,9 +617,9 @@ document.addEventListener('click', event => {
 <body class="lang-de">
     <div class="page">
         <header class="site-header">
-            <nav class="container nav" aria-label="Primary navigation">
-                <a href="/de/" class="brand" aria-label="Sidey home">
-                    <img src="/Resources/AppIcon.png" alt="" width="32" height="32">
+            <nav class="container nav">
+                <a href="/de/" class="brand">
+                    <img src="/assets/site/icon.webp" alt="" width="32" height="32">
                     <span lang="de" class="inline">Sidey</span>
 
                 </a>
@@ -627,43 +642,28 @@ document.addEventListener('click', event => {
             <section class="hero">
                 <div class="container hero-grid">
                     <div>
-                        <h1 lang="de">Ein schlanker KI-Assistent für die Mac-Menüleiste, passend zur aktiven App.</h1>
+                        <p class="eyebrow" lang="de">macOS 13 oder neuer · KI in der Menüleiste</p>
 
-                        <p class="lead" lang="de">Öffne Sidey in der Menüleiste oder als Fenster am Zeiger. Lass einen Ausschnitt erklären, überarbeite einen Absatz oder nutze einen Assistenten für die aktuelle App.</p>
+<h1 lang="de">Texte umschreiben, zusammenfassen und erklären, ohne deine Mac-App zu verlassen.</h1>
+
+                        <p class="lead" lang="de">Sidey ist ein KI-Assistent in deiner Mac-Menüleiste. Öffne ihn per Kurzbefehl, füge einen Absatz ein oder stelle eine Frage und nutze einen Assistenten für die gerade verwendete App.</p>
 
                         <div class="hero-actions">
-                            <a href="https://apps.apple.com/app/sidey/id6760834274" class="appstore-link" rel="noopener" aria-label="Im Mac App Store laden">
-                                <img src="https://developer.apple.com/app-store/marketing/guidelines/images/badge-download-on-the-mac-app-store.svg" alt="Im Mac App Store laden" lang="de" class="inline">
-
-                            <span class="local-store-label">Im Mac App Store laden</span></a>
-                        </div>
+<a class="button primary" href="https://apps.apple.com/app/sidey/id6760834274" rel="noopener"><span lang="de">Mac App Store (kostenpflichtig)</span>
+</a>
+<a class="button" href="https://github.com/chentao1006/Sidey/releases/latest" rel="noopener"><span lang="de">Kostenloser Direktdownload</span>
+</a></div>
                     </div>
-                    <aside class="hero-card" aria-label="Product highlights">
-                        <h2 lang="de">Kleines Fenster, passende Antworten</h2>
-
-                        <ul>
-                            <li lang="de">Das Menüleistenfenster bleibt griffbereit und nimmt nicht den ganzen Bildschirm ein.</li>
-
-                            <li lang="de">Für verschiedene Apps kannst du eigene Assistenten, Prompts und Antwortstile verwenden.</li>
-
-                            <li lang="de">Nutze Auswahl, Zwischenablage und App-Kontext nur bei Bedarf.</li>
-
-                        </ul>
-                    </aside>
+                    <figure class="hero-visual"><img lang="de" src="/assets/site/01-QuickPanel-en.webp" alt="" width="960" height="600" fetchpriority="high"><figcaption lang="de">Offizieller Produkt-Screenshot (englische Oberfläche)</figcaption>
+</figure>
                 </div>
             </section>
 
             <section class="media-section" aria-label="Sidey screenshots">
                 <div class="container">
-                    <div class="carousel">
-                        <div class="carousel-track" id="carouselTrack"></div>
-                        <div class="carousel-dots" id="carouselDots" aria-label="Screenshot-Navigation"></div>
-                        <button class="carousel-nav prev" type="button" onclick="moveSlide(-1, true)" aria-label="Zurück">‹</button>
-                        <button class="carousel-nav next" type="button" onclick="moveSlide(1, true)" aria-label="Weiter">›</button>
-                        <noscript>
-                            <img src="/Resources/menu-bar-flow.png" alt="Sidey menu bar assistant flow on macOS">
-                        </noscript>
-                    </div>
+                    <div class="screen-grid"><figure class="screen-card"><img lang="de" src="/assets/site/02-Clipboard-en.webp" alt="" width="960" height="600" loading="lazy"><figcaption lang="de">Zwischenablage und Kontext</figcaption>
+</figure><figure class="screen-card"><img lang="de" src="/assets/site/06-Assistants-en.webp" alt="" width="960" height="600" loading="lazy"><figcaption lang="de">App-spezifische Assistenten</figcaption>
+</figure></div>
                 </div>
             </section>
 
@@ -685,13 +685,13 @@ document.addEventListener('click', event => {
                         <article class="feature-card">
                             <h3 lang="de">Kontext aus der aktuellen App</h3>
 
-                            <p lang="de">Nutze vorhandenen Text als Ausgangspunkt, etwa aus der Zwischenablage.</p>
+                            <p lang="de">Füge Text aus der Zwischenablage ein und nutze passende Assistenten. Die direkte Version kann mit Bedienungshilfen auch ausgewählten Text erfassen.</p>
 
                         </article>
                         <article class="feature-card">
                             <h3 lang="de">Fenster am Zeiger</h3>
 
-                            <p lang="de">Öffne Sidey per Kurzbefehl, ohne die aktuelle App zu verlassen. Die direkte Version kann nach Freigabe Textauswahl erfassen.</p>
+                            <p lang="de">Öffne mit einem Kurzbefehl ein temporäres Fenster am Zeiger, ohne die aktuelle App zu verlassen.</p>
 
                         </article>
                         <article class="feature-card">
@@ -763,7 +763,7 @@ document.addEventListener('click', event => {
                                 <span lang="de">Ist Sidey kostenlos?</span>
 
                             </summary>
-                            <p lang="de">Ein begrenzter öffentlicher KI-Dienst steht zur Verfügung. Alternativ nutze einen eigenen Anbieter nach dessen Konditionen.</p>
+                            <p lang="de">Der direkte Open-Source-Download ist kostenlos. Die Mac-App-Store-Version ist kostenpflichtig; den lokalen Preis zeigt der Store. Der öffentliche KI-Dienst ist begrenzt; eigene Anbieter können separat Gebühren erheben.</p>
 
                         </details>
                         <details>
@@ -779,7 +779,7 @@ document.addEventListener('click', event => {
                                 <span lang="de">Wofür sind Bedienungshilfen nötig?</span>
 
                             </summary>
-                            <p lang="de">Die direkt geladene Version kann darüber Textauswahl erfassen. In der Mac-App-Store-Version kannst du Text manuell kopieren und einfügen.</p>
+                            <p lang="de">Die direkte Version kann mit Bedienungshilfen ausgewählten Text erfassen. In der Mac-App-Store-Version kopierst du den Text und fügst ihn in Sidey ein.</p>
 
                         </details>
                     </div>
@@ -793,11 +793,10 @@ document.addEventListener('click', event => {
                     <p lang="de">Installiere Sidey und wähle passende Assistenten für deine häufig genutzten Apps.</p>
 
                     <div class="hero-actions">
-                        <a href="https://apps.apple.com/app/sidey/id6760834274" class="appstore-link" rel="noopener" aria-label="Im Mac App Store laden">
-                            <img src="https://developer.apple.com/app-store/marketing/guidelines/images/badge-download-on-the-mac-app-store.svg" alt="Im Mac App Store laden" lang="de" class="inline">
-
-                        <span class="local-store-label">Im Mac App Store laden</span></a>
-                    </div>
+<a class="button primary" href="https://apps.apple.com/app/sidey/id6760834274" rel="noopener"><span lang="de">Mac App Store (kostenpflichtig)</span>
+</a>
+<a class="button" href="https://github.com/chentao1006/Sidey/releases/latest" rel="noopener"><span lang="de">Kostenloser Direktdownload</span>
+</a></div>
                 </div>
             </section>
         </main>
@@ -818,113 +817,7 @@ document.addEventListener('click', event => {
 </footer>
     </div>
 
-    <script>
-const screenshots = {
-            en: [
-                {
-                    src: "/Resources/menu-bar-flow.png",
-                    alt: "Sidey menu bar assistant flow on macOS"
-                },
-                {
-                    src: "/Resources/side-icon-en.jpg",
-                    alt: "Sidey companion icon beside an active macOS window"
-                },
-                {
-                    src: "/Resources/Screenshot-en.jpg",
-                    alt: "Sidey assistant window with app-specific prompts"
-                },
-                {
-                    src: "/Resources/side-window-en.jpg",
-                    alt: "Sidey regular window mode on macOS"
-                },
-                {
-                    src: "/Resources/auto-assistant-en.png",
-                    alt: "Sidey auto assistant creation screen"
-                }
-            ],
-            zh: [
-                {
-                    src: "/Resources/menu-bar-flow.png",
-                    alt: "旁白菜单栏助手流程截图"
-                },
-                {
-                    src: "/Resources/side-icon-cn.jpg",
-                    alt: "旁白随窗图标截图"
-                },
-                {
-                    src: "/Resources/Screenshot-cn.jpg",
-                    alt: "旁白助手窗口截图"
-                },
-                {
-                    src: "/Resources/side-window-cn.jpg",
-                    alt: "旁白普通窗口模式截图"
-                },
-                {
-                    src: "/Resources/auto-assistent-cn.png",
-                    alt: "旁白自动创建助手截图"
-                }
-            ]
-        };
 
-        let currentSlide = 0;
-        const currentLang = "en";
-        let timer;
-
-        function resetTimer() {
-            clearInterval(timer);
-            timer = setInterval(() => moveSlide(1), 5500);
-        }
-
-        function initCarousel() {
-            const track = document.getElementById("carouselTrack");
-            const dots = document.getElementById("carouselDots");
-            track.innerHTML = "";
-            dots.innerHTML = "";
-
-            screenshots[currentLang].forEach((image, index) => {
-                const slide = document.createElement("div");
-                slide.className = "carousel-slide";
-                slide.innerHTML = `<img src="${image.src}" alt="${image.alt}" loading="${index === 0 ? "eager" : "lazy"}">`;
-                track.appendChild(slide);
-
-                const dot = document.createElement("button");
-                dot.type = "button";
-                dot.className = `dot ${index === 0 ? "active" : ""}`;
-                dot.setAttribute("aria-label", `Show screenshot ${index + 1}`);
-                dot.onclick = () => goToSlide(index);
-                dots.appendChild(dot);
-            });
-
-            updateCarousel();
-            resetTimer();
-        }
-
-        function updateCarousel() {
-            const track = document.getElementById("carouselTrack");
-            if (track) {
-                track.style.transform = `translateX(-${currentSlide * 100}%)`;
-            }
-
-            document.querySelectorAll(".dot").forEach((dot, index) => {
-                dot.classList.toggle("active", index === currentSlide);
-            });
-        }
-
-        function moveSlide(step, isManual = false) {
-            const total = screenshots[currentLang].length;
-            currentSlide = (currentSlide + step + total) % total;
-            updateCarousel();
-            if (isManual) resetTimer();
-        }
-
-        function goToSlide(index) {
-            currentSlide = index;
-            updateCarousel();
-            resetTimer();
-        }
-
-        initCarousel();
-    </script>
 <!-- Cloudflare Web Analytics -->
 <script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "dea2bf912ec74ac4ba4a43c859fbfd08"}'></script>
 <!-- End Cloudflare Web Analytics -->
