@@ -185,7 +185,7 @@
         <p>Sidey does not require an account. It uses the Aptabase SDK to send basic usage event names and standard technical context, such as app and macOS versions, locale, device model and a temporary session identifier. These analytics events do not include chat messages, prompts, clipboard contents or API keys.</p>
         <ul>
             <li>Feature-use events are sent only when you enable sharing anonymous usage data in Settings → About.</li>
-            <li>A daily check-in is scheduled independently of that setting and may be sent at local midnight while Sidey is running.</li>
+            <li>A basic daily active-use check-in may be sent when Sidey starts and at the beginning of subsequent days while it remains running, independently of that setting.</li>
             <li>Updated builds send these analytics over HTTPS to the developer-operated AppStats service at <code>appstats.ct106.cc</code>. Older builds continue to send analytics to <a href="https://aptabase.com/legal/privacy">Aptabase</a>. The analytics help the developer understand basic app usage.</li>
         </ul>
     </div>
@@ -261,7 +261,7 @@
         <p>旁白无需注册账号，使用 Aptabase SDK 发送基本使用事件名称及标准技术信息，例如 App 和 macOS 版本、语言地区、设备型号和临时会话标识。这些统计事件不包含聊天信息、提示词、剪贴板内容或 API 密钥。</p>
         <ul>
             <li>仅在您于「设置 → 关于」中启用分享匿名使用数据时，才发送功能使用事件。</li>
-            <li>每日活跃事件不受该设置控制，旁白运行时可能在本地时间午夜发送。</li>
+            <li>每日活跃事件不受该设置控制，旁白启动时及持续运行期间的后续日期开始时可能发送。</li>
             <li>更新后的版本通过 HTTPS 将统计发送至开发者自建的 AppStats 服务 <code>appstats.ct106.cc</code>；旧版本仍将统计发送至 <a href="https://aptabase.com/legal/privacy">Aptabase</a>。统计用于帮助开发者了解基本使用情况。</li>
         </ul>
     </div>

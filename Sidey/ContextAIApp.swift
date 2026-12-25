@@ -8,17 +8,31 @@ import Combine
 enum AppAnalytics {
     static let appKey = "A-SH-90f81c06638f080a99b619e492ed5482"
 
+    private static var initialized = false
+    private static var lastHeartbeat: Date?
+
     static func initialize() {
+        guard !initialized else { return }
+        initialized = true
         Aptabase.shared.initialize(appKey: appKey, with: InitOptions(host: "https://appstats.ct106.cc"))
     }
 
     static func trackEvent(_ name: String) {
         guard UserDefaults.standard.bool(forKey: "allowAnalytics") else { return }
         Aptabase.shared.trackEvent(name)
+        Aptabase.shared.flush()
     }
 
+    // Menu bar apps may never become active; do not depend on the SDK's
+    // foreground notification to send the existing daily active event.
     static func trackDailyHeartbeat() {
+        let now = Date()
+        if let lastHeartbeat, Calendar.autoupdatingCurrent.isDate(lastHeartbeat, inSameDayAs: now) {
+            return
+        }
+        lastHeartbeat = now
         Aptabase.shared.trackEvent("daily_heartbeat")
+        Aptabase.shared.flush()
     }
 }
 
@@ -245,6 +259,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var pendingAssistantSwitch: (bundleID: String, promptID: String)?
     private var pendingSelections: [String: PendingAssistantText] = [:]
     private var dailyHeartbeatTimer: Timer?
+    private var analyticsFlushTimer: Timer?
     #if !APPSTORE
     private var accessibilityCancellable: AnyCancellable?
     #endif
@@ -352,7 +367,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         
         setupAnalyticsPrompt()
+        AppAnalytics.trackDailyHeartbeat()
         scheduleDailyHeartbeat()
+        // Retry queued events even if Sidey remains a nonactivating accessory.
+        analyticsFlushTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in
+            Aptabase.shared.flush()
+        }
     }
 
     private func scheduleDailyHeartbeat() {
