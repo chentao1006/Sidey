@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Verify the generated static homepages without JavaScript or a network."""
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urlsplit
+import hashlib
+import json
+import re
+import subprocess
+import xml.etree.ElementTree as ET
+ROOT = Path(__file__).resolve().parent.parent
+HOST = 'https://sidey.ct106.com'
+ROUTES = {'en':'/', 'zh-Hans':'/zh-hans/', 'de':'/de/', 'fr':'/fr/', 'es':'/es/', 'it':'/it/', 'ja':'/ja/', 'ko':'/ko/'}
+class Page(HTMLParser):
+    def __init__(self, text):
+        super().__init__()
+        self.tags = []
+        self.feed(text)
+    def handle_starttag(self, tag, attrs):
+        self.tags.append((tag, dict(attrs)))
+    def attrs(self, tag):
+        return [attrs for name, attrs in self.tags if name==tag]
+paths = [ROOT/'index.html', ROOT/'en/index.html', *(ROOT / path.lstrip('/') / 'index.html' for path in list(ROUTES.values())[1:])]
+for p in paths:
+    text=p.read_text()
+    page=Page(text)
+    code=page.attrs('html')[0]['lang']
+    assert code in ROUTES, p
+    assert len(page.attrs('h1'))==1, p
+    assert [x['href'] for x in page.attrs('link') if x.get('rel')=='canonical']==[HOST+ROUTES[code]], p
+    links = {x['hreflang']:x['href'] for x in page.attrs('link') if x.get('rel')=='alternate'}
+    assert links=={**{k:HOST+v for k,v in ROUTES.items()},'x-default':HOST+'/'}, p
+    for tag,key in [('a','href'),('img','src'),('link','href')]:
+        for a in page.attrs(tag):
+            dest=urlsplit(a.get(key,'')).path
+            if a.get(key,'').startswith('/'):
+                target=ROOT/dest.lstrip('/')
+                assert target.exists(),(p,target)
+    download_buttons=[a for a in page.attrs('a') if 'appstore-link' in a.get('class','').split()]
+    assert len([a for a in page.attrs('img') if a.get('src')=='/assets/store/mac-app-store.svg'])==2,p
+    assert len(download_buttons)==2 and all(a.get('href')=='https://apps.apple.com/app/sidey/id6760834274' for a in download_buttons),p
+    assert not any('github.com/chentao1006/sidey' in a.get('href','').lower() for a in page.attrs('a')),p
+    assert not any(value in text for value in ('Mac App Store (paid)', 'Mac App Store（付费）', 'Free direct download', '免费下载', 'The direct-download edition', '官网下载版')),p
+    assert 'carouselTrack' not in text and 'const translations =' not in text
+    assert len([a for a in page.attrs('img') if '/assets/site/' in a.get('src','')])==4
+    assert len([a for a in page.attrs('a') if 'data-home-locale' in a])==8
+    data=json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>',text,re.S)[1])
+    assert data['url']==HOST+ROUTES[code] and data['inLanguage']==code and data['@type']=='SoftwareApplication'
+    assert 'offers' not in data
+    hero=text.split('<section class="hero">',1)[1].split('</section>',1)[0]
+    faq=text.split('<section class="faq"',1)[1].split('</section>',1)[0]
+    assert 'macOS 13' not in hero and 'macOS 13' in faq,p
+    assert data['operatingSystem']=='macOS 13 or later',p
+urls=[n.text for n in ET.parse(ROOT/'sitemap.xml').findall('.//{*}loc')]
+assert len(urls)==len(set(urls))
+assert all(HOST+path in urls for path in ROUTES.values())
+assert all((ROOT/urlsplit(url).path.lstrip('/')).exists() for url in urls)
+assert 'https://sidey.ct106.com/sitemap.xml' in (ROOT/'robots.txt').read_text()
+tracked=paths+[ROOT/'sitemap.xml']
+before={p:hashlib.sha256(p.read_bytes()).digest() for p in tracked}
+subprocess.run(['python3',str(ROOT/'scripts/build-home-locales.py')],check=True)
+assert all(hashlib.sha256(p.read_bytes()).digest()==sha for p,sha in before.items())
+print(f'{len(paths)} static homepages, {len(urls)} sitemap URLs, deterministic rebuild: OK')
