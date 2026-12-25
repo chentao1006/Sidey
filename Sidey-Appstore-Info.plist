@@ -35,9 +35,9 @@
 		</dict>
 	</array>
 	<key>CFBundleShortVersionString</key>
-	<string>1.4.1</string>
+	<string>1.4.2</string>
 	<key>CFBundleVersion</key>
-	<string>50</string>
+	<string>51</string>
 
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
