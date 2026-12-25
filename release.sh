@@ -1,4 +1,5 @@
 #!/bin/bash
+set -e
 
 # Configuration
 PLIST_PATH="Info.plist"
@@ -48,6 +49,17 @@ if [ -z "$NEW_VERSION" ]; then
     echo "Keeping current version: $NEW_VERSION"
 fi
 
+# Never overwrite an existing release/tag or let gh create a tag at the wrong commit.
+if git show-ref --verify --quiet "refs/tags/v$NEW_VERSION"; then
+    echo "❌ Release tag v$NEW_VERSION already exists locally."
+    exit 1
+fi
+REMOTE_TAG=$(git ls-remote --tags origin "refs/tags/v$NEW_VERSION")
+if [ -n "$REMOTE_TAG" ]; then
+    echo "❌ Release tag v$NEW_VERSION already exists remotely."
+    exit 1
+fi
+
 # Determine NEW_BUILD (Always increment to ensure Sparkle compatibility)
 NEW_BUILD=$((CURRENT_BUILD + 1))
 
@@ -94,13 +106,7 @@ if command -v gh >/dev/null 2>&1; then
     # DMG is the primary asset
     ASSETS=("${RESULT_DIR}/Sidey.dmg")
     
-    # If re-releasing the same version, we need to delete the old one first
-    echo "🧹 Removing existing release and tag if they exist..."
-    gh release delete "v$NEW_VERSION" --yes 2>/dev/null || true
-    git push origin --delete "v$NEW_VERSION" 2>/dev/null || true
-    git tag -d "v$NEW_VERSION" 2>/dev/null || true
-
-    gh release create "v$NEW_VERSION" \
+    gh release create "v$NEW_VERSION" --verify-tag \
         "${ASSETS[@]}" \
         --title "Release v$NEW_VERSION" \
         --notes "Automatic local release of version $NEW_VERSION (Build $NEW_BUILD)"
