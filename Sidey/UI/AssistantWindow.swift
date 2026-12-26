@@ -2320,11 +2320,6 @@ final class IntrinsicTextView: NSTextView {
         let height = ceil(layoutManager.usedRect(for: textContainer).height)
         return NSSize(width: NSView.noIntrinsicMetric, height: max(height, 1))
     }
-
-    override func layout() {
-        super.layout()
-        invalidateIntrinsicContentSize()
-    }
 }
 
 // macOS 13+ compatibility wrapper for onChange
