@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 import re
 import struct
-from share_metadata import HOST, ICON, COPY, with_share_metadata
+from share_metadata import HOST, ICON, COPY, BLOG, with_share_metadata
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -28,6 +28,13 @@ paths = [ROOT/'index.html', ROOT/'privacy.html',
     *(ROOT/code/'index.html' for code in langs),
     *sorted((ROOT/'guides').glob('**/index.html')),
     *sorted((ROOT/'blog').glob('**/index.html'))]
+for lang, stories in BLOG.items():
+    folder = ROOT/'blog'/lang.lower()
+    actual = {str(p.parent.relative_to(folder)) if p.parent != folder else ''
+              for p in folder.glob('**/index.html')}
+    assert actual == set(stories), (lang,actual,stories)
+    assert len({v[0] for v in stories.values()}) == len(stories), lang
+    assert len({v[1] for v in stories.values()}) == len(stories), lang
 icon = (ROOT/urlparse(ICON).path.lstrip('/')).read_bytes()
 assert icon[:8] == b'\x89PNG\r\n\x1a\n'
 assert struct.unpack('>II',icon[16:24]) == (512,512)

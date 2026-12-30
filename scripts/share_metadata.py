@@ -57,10 +57,15 @@ COPY = {'en': [('Sidey – AI assistant for Mac',
  'ko': [('Sidey – Mac용 AI 도우미', '메뉴 막대나 커서 팝오버에서 글을 다시 쓰고 요약하고 설명하세요. 앱별 도우미와 원하는 AI 서비스를 이용할 수 있습니다.'),
         ('Sidey – Mac 사용 가이드', '선택한 텍스트와 클립보드, 앱별 도우미를 활용해 작업 중인 Mac 앱에서 글을 빠르게 다듬으세요.'),
         ('Sidey – Mac에서 선택한 글 다시 쓰기', '짧은 글을 복사하고 Sidey를 열어 붙여넣고 다시 쓰는 방법입니다. 원래 앱은 그대로 둡니다.')]}
-BLOG = {'en': [('Sidey – Stories', 'Practical ideas for quick text work and everyday productivity on your Mac.'),
-        ('Sidey – The two-sentence reply',
-         'Make a small wording edit without opening a new tab or passing over the whole email.')],
- 'zh-Hans': [('旁白 - 文章', '从日常使用出发，聊聊 Mac 上的文字处理与效率。'), ('旁白 - 两句话的回复', '小修改就留在手边，保留原文，只修改需要调整的几句话。')]}
+BLOG = {'en': {'': ('Sidey – Stories', 'Practical ideas for quick text work and everyday productivity on your Mac.'),
+        'a-shorter-reply': ('Sidey – The two-sentence reply',
+                            'Make a small wording edit without opening a new tab or passing over the whole email.'),
+        'save-the-instructions-not-the-chat': ('Sidey – Save instructions, not the chat',
+                                               'Turn a recurring Mac text task into a reusable assistant: save its '
+                                               'instructions and associate it with the apps you use.')},
+ 'zh-Hans': {'': ('旁白 - 文章', '从日常使用出发，聊聊 Mac 上的文字处理与效率。'),
+             'a-shorter-reply': ('旁白 - 两句话的回复', '小修改就留在手边，保留原文，只修改需要调整的几句话。'),
+             'save-the-instructions-not-the-chat': ('旁白 - 把规则存下来，不必重写提示词', '为反复出现的 Mac 文字任务创建固定助手，保存系统指令，并关联常用应用。')}}
 PRIVACY = ('Sidey – Privacy policy', 'How Sidey handles usage analytics, AI service requests, local and cloud storage, and system permissions.')
 LOCALE = {'en':'en_US','zh-Hans':'zh_CN','de':'de_DE','fr':'fr_FR','es':'es_ES','it':'it_IT','ja':'ja_JP','ko':'ko_KR'}
 ALT = {'en':'app icon','zh-Hans':'应用图标','de':'App-Symbol','fr':"icône de l’application",'es':'icono de la aplicación','it':'icona dell’app','ja':'アプリアイコン','ko':'앱 아이콘'}
@@ -114,7 +119,8 @@ def with_share_metadata(page, path):
     elif path.startswith('/guides/'):
         title, summary = COPY[lang][1 if path.count('/') == 3 else 2]
     elif path.startswith('/blog/'):
-        title, summary = BLOG[lang][0 if path.count('/') == 3 else 1]
+        story = '' if path.count('/') == 3 else path.rstrip('/').split('/')[-1]
+        title, summary = BLOG[lang][story]
     else:
         title, summary = COPY[lang][0]
     # Keep existing home SEO copy, but give each guide/blog page a meaningful search summary.
