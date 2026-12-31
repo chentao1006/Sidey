@@ -69,13 +69,14 @@ def js_locale_block(script, lang):
 
 def dropdown(lang):
     choices = ''.join(f'<a href="{p}" data-home-locale="{c}" lang="{l}" hreflang="{l}"'+(' aria-current="page"' if c==lang else '')+f'>{n}</a>' for c,(l,p,n) in LANGS.items())
-    return f'<details class="locale-menu"><summary aria-label="'+(EXTRA[lang]['choose'] if lang in EXTRA else ('选择语言' if lang=='zh' else 'Choose language'))+f'">{LANGS[lang][2]}</summary><div class="locale-options">{choices}</div></details>'
+    return f'<details class="locale-menu"><summary aria-label="'+(EXTRA[lang]['choose'] if lang in EXTRA else ('选择语言' if lang=='zh' else 'Choose language'))+f'"><svg class="language-globe" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>{LANGS[lang][2]}</summary><div class="locale-options">{choices}</div></details>'
 
 MENU_CSS='''
     .locale-menu { position: relative; flex: none; color: var(--text); border: 0; padding: 0; background: transparent; }
-    .locale-menu summary { cursor: pointer; list-style: none; font-size: .9rem; font-weight: 600; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--border, var(--border-color)); line-height: 1.55; background: var(--surface); }
+    .locale-menu summary { display: flex; align-items: center; gap: .35em; cursor: pointer; list-style: none; font-size: .9rem; font-weight: 600; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--border, var(--border-color)); line-height: 1.55; background: var(--surface); }
     .locale-menu summary::-webkit-details-marker { display: none; }
-    .locale-menu summary::after { content: " ▾"; }
+    .locale-menu summary::marker { content: ""; }
+    .locale-menu summary .language-globe { flex: none; }
     .locale-options { position: absolute; top: calc(100% + .35rem); right: 0; min-width: 8rem; box-shadow: 0 8px 24px #0002; border: 1px solid var(--border, var(--border-color)); border-radius: 8px; padding: .3rem; background: var(--bg); z-index: 25; }
     .locale-menu .locale-options a { display: block; padding: .4rem .5rem; white-space: nowrap; color: var(--text); text-decoration: none; border-radius: 4px; }
     .locale-menu .locale-options a:hover, .locale-menu .locale-options a[aria-current] { background: var(--surface, var(--bg-alt)); }
@@ -86,6 +87,20 @@ LANGUAGE_SELECTOR='''
 document.addEventListener('click', event => {
     const link = event.target.closest?.('a[data-home-locale]');
     if (link) { try { localStorage.setItem('homepage-language', link.dataset.homeLocale); } catch (_) {} }
+});
+const dismissLanguageMenu = event => {
+    document.querySelectorAll('details.locale-menu[open]').forEach(menu => {
+        if (!menu.contains(event.target)) menu.open = false;
+    });
+};
+document.addEventListener("pointerdown", dismissLanguageMenu, true);
+document.addEventListener("click", dismissLanguageMenu, true);
+document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    document.querySelectorAll('details.locale-menu[open]').forEach(menu => {
+        menu.open = false;
+        menu.querySelector("summary")?.focus();
+    });
 });
 </script>
 '''

@@ -600,9 +600,10 @@
 
 
     .locale-menu { position: relative; flex: none; color: var(--text); border: 0; padding: 0; background: transparent; }
-    .locale-menu summary { cursor: pointer; list-style: none; font-size: .9rem; font-weight: 600; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--border, var(--border-color)); line-height: 1.55; background: var(--surface); }
+    .locale-menu summary { display: flex; align-items: center; gap: .35em; cursor: pointer; list-style: none; font-size: .9rem; font-weight: 600; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--border, var(--border-color)); line-height: 1.55; background: var(--surface); }
     .locale-menu summary::-webkit-details-marker { display: none; }
-    .locale-menu summary::after { content: " ▾"; }
+    .locale-menu summary::marker { content: ""; }
+    .locale-menu summary .language-globe { flex: none; }
     .locale-options { position: absolute; top: calc(100% + .35rem); right: 0; min-width: 8rem; box-shadow: 0 8px 24px #0002; border: 1px solid var(--border, var(--border-color)); border-radius: 8px; padding: .3rem; background: var(--bg); z-index: 25; }
     .locale-menu .locale-options a { display: block; padding: .4rem .5rem; white-space: nowrap; color: var(--text); text-decoration: none; border-radius: 4px; }
     .locale-menu .locale-options a:hover, .locale-menu .locale-options a[aria-current] { background: var(--surface, var(--bg-alt)); }
@@ -623,6 +624,20 @@
 document.addEventListener('click', event => {
     const link = event.target.closest?.('a[data-home-locale]');
     if (link) { try { localStorage.setItem('homepage-language', link.dataset.homeLocale); } catch (_) {} }
+});
+const dismissLanguageMenu = event => {
+    document.querySelectorAll('details.locale-menu[open]').forEach(menu => {
+        if (!menu.contains(event.target)) menu.open = false;
+    });
+};
+document.addEventListener("pointerdown", dismissLanguageMenu, true);
+document.addEventListener("click", dismissLanguageMenu, true);
+document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    document.querySelectorAll('details.locale-menu[open]').forEach(menu => {
+        menu.open = false;
+        menu.querySelector("summary")?.focus();
+    });
 });
 </script>
 </head>
@@ -645,7 +660,7 @@ document.addEventListener('click', event => {
 
                     <a href="/guides/zh-hans/" class="guide-nav" lang="zh-Hans">使用指南</a>
                     <a class="guide-nav" href="/blog/zh-hans/" hreflang="zh-Hans">文章</a>
-                    <details class="locale-menu"><summary aria-label="选择语言">中文</summary><div class="locale-options"><a href="/en/" data-home-locale="en" lang="en" hreflang="en">English</a><a href="/zh-hans/" data-home-locale="zh" lang="zh-Hans" hreflang="zh-Hans" aria-current="page">中文</a><a href="/de/" data-home-locale="de" lang="de" hreflang="de">Deutsch</a><a href="/fr/" data-home-locale="fr" lang="fr" hreflang="fr">Français</a><a href="/es/" data-home-locale="es" lang="es" hreflang="es">Español</a><a href="/it/" data-home-locale="it" lang="it" hreflang="it">Italiano</a><a href="/ja/" data-home-locale="ja" lang="ja" hreflang="ja">日本語</a><a href="/ko/" data-home-locale="ko" lang="ko" hreflang="ko">한국어</a></div></details>
+                    <details class="locale-menu"><summary aria-label="选择语言"><svg class="language-globe" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>中文</summary><div class="locale-options"><a href="/en/" data-home-locale="en" lang="en" hreflang="en">English</a><a href="/zh-hans/" data-home-locale="zh" lang="zh-Hans" hreflang="zh-Hans" aria-current="page">中文</a><a href="/de/" data-home-locale="de" lang="de" hreflang="de">Deutsch</a><a href="/fr/" data-home-locale="fr" lang="fr" hreflang="fr">Français</a><a href="/es/" data-home-locale="es" lang="es" hreflang="es">Español</a><a href="/it/" data-home-locale="it" lang="it" hreflang="it">Italiano</a><a href="/ja/" data-home-locale="ja" lang="ja" hreflang="ja">日本語</a><a href="/ko/" data-home-locale="ko" lang="ko" hreflang="ko">한국어</a></div></details>
                 </div>
             </nav>
         </header>

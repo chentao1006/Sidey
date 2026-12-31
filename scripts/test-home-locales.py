@@ -44,6 +44,10 @@ for p in paths:
     assert 'carouselTrack' not in text and 'const translations =' not in text
     assert len([a for a in page.attrs('img') if '/assets/site/' in a.get('src','')])==4
     assert len([a for a in page.attrs('a') if 'data-home-locale' in a])==8
+    menu=re.search(r'<details class="locale-menu">(.*?)</details>',text,re.S)[1]
+    summary=re.search(r'<summary[^>]*>(.*?)</summary>',menu,re.S)[1]
+    assert 'class="language-globe"' in summary and '▾' not in summary and '▼' not in summary,p
+    assert 'dismissLanguageMenu' in text and 'pointerdown' in text and 'Escape' in text,p
     data=json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>',text,re.S)[1])
     assert data['url']==HOST+ROUTES[code] and data['inLanguage']==code and data['@type']=='SoftwareApplication'
     assert 'offers' not in data
