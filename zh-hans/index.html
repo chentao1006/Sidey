@@ -619,27 +619,7 @@
 <link rel="alternate" hreflang="ja" href="https://sidey.ct106.com/ja/">
 <link rel="alternate" hreflang="ko" href="https://sidey.ct106.com/ko/">
 <link rel="alternate" hreflang="x-default" href="https://sidey.ct106.com/">
-
-<script>
-document.addEventListener('click', event => {
-    const link = event.target.closest?.('a[data-home-locale]');
-    if (link) { try { localStorage.setItem('homepage-language', link.dataset.homeLocale); } catch (_) {} }
-});
-const dismissLanguageMenu = event => {
-    document.querySelectorAll('details.locale-menu[open]').forEach(menu => {
-        if (!menu.contains(event.target)) menu.open = false;
-    });
-};
-document.addEventListener("pointerdown", dismissLanguageMenu, true);
-document.addEventListener("click", dismissLanguageMenu, true);
-document.addEventListener("keydown", event => {
-    if (event.key !== "Escape") return;
-    document.querySelectorAll('details.locale-menu[open]').forEach(menu => {
-        menu.open = false;
-        menu.querySelector("summary")?.focus();
-    });
-});
-</script>
+<script defer src="/assets/website-language.js?v=20261231-manual-v2"></script>
 </head>
 <body class="lang-zh">
     <div class="page">
@@ -676,7 +656,7 @@ document.addEventListener("keydown", event => {
 
                         <p class="lead" lang="zh-Hans">旁白是 Mac 菜单栏 AI 助手。用快捷键唤起，粘贴一段文字或直接提问，还可按当前应用调用你配置的专属助手。</p>
                         <div class="hero-actions">
-<a class="appstore-link" href="https://apps.apple.com/app/sidey/id6760834274" rel="noopener" aria-label="从 Mac App Store 下载"><img src="/assets/store/mac-app-store.svg" alt="从 Mac App Store 下载" width="156" height="40"></a></div>
+<a class="appstore-link" href="https://apps.apple.com/app/sidey/id6760834274" rel="noopener" aria-label="从 Mac App Store 下载"><img src="/assets/store/mac-app-store-zh-hans.svg" alt="从 Mac App Store 下载" width="140" height="40"></a></div>
                     </div>
                     <figure class="hero-visual"><img lang="zh-Hans" src="/assets/site/01-QuickPanel-zh.webp" alt="" width="960" height="600" fetchpriority="high">
 <figcaption lang="zh-Hans">官方产品截图</figcaption></figure>
@@ -817,7 +797,7 @@ document.addEventListener("keydown", event => {
 
                     <p lang="zh-Hans">安装旁白，为常用应用配置合适助手，然后在真正需要时再唤起它。</p>
                     <div class="hero-actions">
-<a class="appstore-link" href="https://apps.apple.com/app/sidey/id6760834274" rel="noopener" aria-label="从 Mac App Store 下载"><img src="/assets/store/mac-app-store.svg" alt="从 Mac App Store 下载" width="156" height="40"></a></div>
+<a class="appstore-link" href="https://apps.apple.com/app/sidey/id6760834274" rel="noopener" aria-label="从 Mac App Store 下载"><img src="/assets/store/mac-app-store-zh-hans.svg" alt="从 Mac App Store 下载" width="140" height="40"></a></div>
                 </div>
             </section>
         </main>

@@ -619,53 +619,7 @@
 <link rel="alternate" hreflang="ja" href="https://sidey.ct106.com/ja/">
 <link rel="alternate" hreflang="ko" href="https://sidey.ct106.com/ko/">
 <link rel="alternate" hreflang="x-default" href="https://sidey.ct106.com/">
-
-<script>
-document.addEventListener('click', event => {
-    const link = event.target.closest?.('a[data-home-locale]');
-    if (link) { try { localStorage.setItem('homepage-language', link.dataset.homeLocale); } catch (_) {} }
-});
-const dismissLanguageMenu = event => {
-    document.querySelectorAll('details.locale-menu[open]').forEach(menu => {
-        if (!menu.contains(event.target)) menu.open = false;
-    });
-};
-document.addEventListener("pointerdown", dismissLanguageMenu, true);
-document.addEventListener("click", dismissLanguageMenu, true);
-document.addEventListener("keydown", event => {
-    if (event.key !== "Escape") return;
-    document.querySelectorAll('details.locale-menu[open]').forEach(menu => {
-        menu.open = false;
-        menu.querySelector("summary")?.focus();
-    });
-});
-</script>
-
-<script>
-(() => {
-    const url = new URL(location.href);
-    const available = {"en": "/en/", "zh": "/zh-hans/", "de": "/de/", "fr": "/fr/", "es": "/es/", "it": "/it/", "ja": "/ja/", "ko": "/ko/"};
-    const supported = value => {
-        const code = (value || '').toLowerCase().replace(/_/g, '-');
-        const primary = code.split('-')[0];
-        return Object.hasOwn(available,primary) ? primary : undefined;
-    };
-    const explicit = supported(url.searchParams.get('lang'));
-    let saved;
-    try {
-        saved = supported(localStorage.getItem('homepage-language')) || supported(localStorage.getItem('lang'));
-    } catch (_) {}
-    const system = [...(navigator.languages || []), navigator.language].map(supported).find(Boolean);
-    const selected = explicit || saved || system || 'en';
-    if (selected !== 'en' || explicit) {
-        url.pathname = available[selected];
-        url.searchParams.delete('lang');
-        if (url.href !== location.href) {
-            location.replace(url.href);
-        }
-    }
-})();
-</script>
+<script defer src="/assets/website-language.js?v=20261231-manual-v2"></script>
 </head>
 <body class="lang-en">
     <div class="page">

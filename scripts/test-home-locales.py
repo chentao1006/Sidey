@@ -37,7 +37,7 @@ for p in paths:
                 target=ROOT/dest.lstrip('/')
                 assert target.exists(),(p,target)
     download_buttons=[a for a in page.attrs('a') if 'appstore-link' in a.get('class','').split()]
-    assert len([a for a in page.attrs('img') if a.get('src')=='/assets/store/mac-app-store.svg'])==2,p
+    assert len([a for a in page.attrs('img') if a.get('src')==('/assets/store/mac-app-store-zh-hans.svg' if code=='zh-Hans' else '/assets/store/mac-app-store.svg')])==2,p
     assert len(download_buttons)==2 and all(a.get('href')=='https://apps.apple.com/app/sidey/id6760834274' for a in download_buttons),p
     assert not any('github.com/chentao1006/sidey' in a.get('href','').lower() for a in page.attrs('a')),p
     assert not any(value in text for value in ('Mac App Store (paid)', 'Mac App Store（付费）', 'Free direct download', '免费下载', 'The direct-download edition', '官网下载版')),p
@@ -47,7 +47,9 @@ for p in paths:
     menu=re.search(r'<details class="locale-menu">(.*?)</details>',text,re.S)[1]
     summary=re.search(r'<summary[^>]*>(.*?)</summary>',menu,re.S)[1]
     assert 'class="language-globe"' in summary and '▾' not in summary and '▼' not in summary,p
-    assert 'dismissLanguageMenu' in text and 'pointerdown' in text and 'Escape' in text,p
+    assert '/assets/website-language.js?v=20261231-manual-v2' in text,p
+    js=(ROOT/'assets/website-language.js').read_text()
+    assert 'dismissLanguageMenu' in js and 'pointerdown' in js and 'Escape' in js and 'sidey-language-manual-v2' in js,p
     data=json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>',text,re.S)[1])
     assert data['url']==HOST+ROUTES[code] and data['inLanguage']==code and data['@type']=='SoftwareApplication'
     assert 'offers' not in data
