@@ -10,7 +10,7 @@
 
 **旁白** 是一款专为 macOS 设计的轻量级、按应用感知的 AI 助手。它可以从菜单栏快速打开为紧凑浮窗，处理当前应用里的小任务，用完就回到你的工作流。
 
-[![App Store 下载](https://developer.apple.com/app-store/marketing/guidelines/images/badge-download-on-the-mac-app-store.svg)](https://apps.apple.com/app/sidey/id6760834274)
+[![App Store 下载](assets/store/mac-app-store-zh-hans.svg)](https://apps.apple.com/app/sidey/id6760834274)
 
 [![下载最新安装包](https://img.shields.io/badge/下载最新安装包-Latest%20Release-blue?style=for-the-badge&logo=apple)](https://github.com/chentao1006/Sidey/releases/latest)
 

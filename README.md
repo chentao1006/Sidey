@@ -10,7 +10,7 @@
 
 **Sidey** is a lightweight, app-aware AI assistant designed specifically for macOS. It opens quickly from the menu bar as a compact popover, handles small tasks in the app you are using, and gets out of your way when you are done.
 
-[![Download on the App Store](https://developer.apple.com/app-store/marketing/guidelines/images/badge-download-on-the-mac-app-store.svg)](https://apps.apple.com/app/sidey/id6760834274)
+[![Download on the App Store](assets/store/mac-app-store.svg)](https://apps.apple.com/app/sidey/id6760834274)
 
 [![Download Installer](https://img.shields.io/badge/Download-Installer-blue?style=for-the-badge&logo=apple)](https://github.com/chentao1006/Sidey/releases/latest)
 
