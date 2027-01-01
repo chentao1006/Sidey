@@ -58,12 +58,14 @@ COPY = {'en': [('Sidey – AI assistant for Mac',
         ('Sidey – Mac 사용 가이드', '선택한 텍스트와 클립보드, 앱별 도우미를 활용해 작업 중인 Mac 앱에서 글을 빠르게 다듬으세요.'),
         ('Sidey – Mac에서 선택한 글 다시 쓰기', '짧은 글을 복사하고 Sidey를 열어 붙여넣고 다시 쓰는 방법입니다. 원래 앱은 그대로 둡니다.')]}
 BLOG = {'en': {'': ('Sidey – Stories', 'Practical ideas for quick text work and everyday productivity on your Mac.'),
+        'translate-without-losing-details': ('Sidey – Translate without losing the details', 'Translate short Mac text with Sidey while preserving names, numbers and units, and flag unclear wording instead of guessing.'),
         'a-shorter-reply': ('Sidey – The two-sentence reply',
                             'Make a small wording edit without opening a new tab or passing over the whole email.'),
         'save-the-instructions-not-the-chat': ('Sidey – Save instructions, not the chat',
                                                'Turn a recurring Mac text task into a reusable assistant: save its '
                                                'instructions and associate it with the apps you use.')},
  'zh-Hans': {'': ('旁白 - 文章', '从日常使用出发，聊聊 Mac 上的文字处理与效率。'),
+             'translate-without-losing-details': ('旁白 - 翻译时保留关键细节', '用旁白翻译 Mac 上的短文本，保留产品名、数字和单位，对歧义单独标注而不擅自推断。'),
              'a-shorter-reply': ('旁白 - 两句话的回复', '小修改就留在手边，保留原文，只修改需要调整的几句话。'),
              'save-the-instructions-not-the-chat': ('旁白 - 把规则存下来，不必重写提示词', '为反复出现的 Mac 文字任务创建固定助手，保存系统指令，并关联常用应用。')}}
 PRIVACY = ('Sidey – Privacy policy', 'How Sidey handles usage analytics, AI service requests, local and cloud storage, and system permissions.')
