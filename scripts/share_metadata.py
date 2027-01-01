@@ -5,6 +5,7 @@ import re
 from html import escape
 from html.parser import HTMLParser
 from pathlib import Path
+from blog_schema import PUBLICATION_DATES, with_blog_schema
 
 ROOT = Path(__file__).resolve().parent.parent
 HOST = 'https://sidey.ct106.com'
@@ -130,7 +131,7 @@ def with_share_metadata(page, path):
     head = re.sub(r'\s*<link\s+rel="canonical"\s+href="[^"]*"\s*/?>','',head)
     head = re.sub(r'\s*<meta\s+name="description"\s+content="[^"]*"\s*/?>','',head)
     # All tags are emitted together; no old screenshot or large-card declaration remains.
-    head = re.sub(r'\s*<meta\s+(?:name|property)="(?:og:|twitter:)[^"]+"\s+content="[^"]*"\s*/?>', '', head)
+    head = re.sub(r'\s*<meta\s+(?:name|property)="(?:og:|twitter:|article:)[^"]+"\s+content="[^"]*"\s*/?>', '', head)
     head = re.sub(r'\s*<link\s+rel="image_src"\s+href="[^"]*"\s*/?>','',head)
     head = re.sub(r'\s*<meta\s+itemprop="image"\s+content="[^"]*"\s*/?>','',head)
     head = re.sub(r'\s*<link\s+rel="apple-touch-icon"[^>]*>','',head)
@@ -142,6 +143,8 @@ def with_share_metadata(page, path):
         'image:alt':alt,'locale':LOCALE[lang]}
     lines = [f'<link rel="canonical" href="{escape(url,quote=True)}">',meta('description',description,'name')]
     lines += [meta('og:'+k,v,'property') for k,v in pairs.items()]
+    if path.startswith('/blog/') and path.count('/') > 3:
+        lines.append(meta('article:published_time',PUBLICATION_DATES[story],'property'))
     lines += [meta('og:locale:alternate',LOCALE[l],'property')
               for l in dict.fromkeys(parsed.alternates) if l in LOCALE and l != lang]
     lines += [meta('twitter:'+k,v,'name') for k,v in {
@@ -154,7 +157,10 @@ def with_share_metadata(page, path):
     if anchor is None:
         raise ValueError('Missing viewport metadata for '+path)
     point = anchor.end()
-    return head[:point]+'\n'+'\n'.join(lines)+'\n'+head[point:].lstrip('\n')+tail
+    result = head[:point]+'\n'+'\n'.join(lines)+'\n'+head[point:].lstrip('\n')+tail
+    if path.startswith('/blog/'):
+        result = with_blog_schema(result,path,lang,BLOG[lang])
+    return result
 
 def static_pages():
     paths=[ROOT/'privacy.html', *sorted((ROOT/'guides').glob('**/index.html')),

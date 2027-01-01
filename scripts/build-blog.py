@@ -12,11 +12,8 @@ LOCALES = {
     'en': ('Try Sidey on your Mac', 'Download Sidey from the Mac App Store and try the workflow described above with a short passage of your own.'),
     'zh-hans': ('在 Mac 上体验旁白', '从 Mac App Store 下载旁白，选一段自己的文字，试试文章中的工作方式。'),
 }
-PUBLICATION_DATES = {
-    'a-shorter-reply': '2026-12-21',
-    'save-the-instructions-not-the-chat': '2026-12-28',
-    'translate-without-losing-details': '2027-01-01',
-}
+from blog_schema import PUBLICATION_DATES
+from share_metadata import with_share_metadata
 CSS_VERSION = '20270101-blog-v3'
 BADGE_PATTERN = r'<a class="appstore-link"[^>]*><img[^>]*></a>'
 CTA_PATTERN = r'<section class="story-download" aria-labelledby="story-download-heading">.*?</section>'
@@ -98,8 +95,8 @@ def updated_pages():
             text = re.sub(r'<div class="story-more">.*?</div>',strip_old_badge,text,flags=re.S)
             assert text.count('</article>') == 1
             text = text.replace('</article>',cta+'</article>',1)
-            yield article,text
-        yield index,index_html
+            yield article,with_share_metadata(text, f"/blog/{lang}/{slug}/")
+        yield index,with_share_metadata(index_html, f"/blog/{lang}/")
 
 def main():
     check = '--check' in sys.argv
