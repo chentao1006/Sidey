@@ -111,7 +111,20 @@ class LLMClient: ObservableObject {
     }
 
     func sendRequest(systemPrompt: String, messages: [ChatMessage], sessionKey: String = "", onUpdate: @escaping (String) -> Void, completion: @escaping (String) -> Void) {
-        AppAnalytics.trackEvent("send_request")
+        AppAnalytics.trackEvent(.sendRequest)
+        let defaults = UserDefaults.standard
+        if defaults.bool(forKey: "usePublicService") {
+            AppAnalytics.trackEvent(.requestPublicService)
+        } else {
+            AppAnalytics.trackEvent(.requestCustomService)
+            switch defaults.string(forKey: "openAI_APIFormat") ?? "openai" {
+            case "openai": AppAnalytics.trackEvent(.requestFormatOpenai)
+            case "anthropic": AppAnalytics.trackEvent(.requestFormatAnthropic)
+            case "gemini": AppAnalytics.trackEvent(.requestFormatGemini)
+            case "ollama": AppAnalytics.trackEvent(.requestFormatOllama)
+            default: break
+            }
+        }
         // Cancel existing task synchronously to avoid race condition with the new task
         activeTasks[sessionKey]?.cancel()
         activeTasks.removeValue(forKey: sessionKey)
@@ -125,6 +138,7 @@ class LLMClient: ObservableObject {
         let apiFormat = usePublicService ? "openai" : (UserDefaults.standard.string(forKey: "openAI_APIFormat") ?? "openai")
         
         guard usePublicService || apiFormat == "ollama" || !apiKey.isEmpty else {
+            AppAnalytics.trackEvent(.requestFailedMissingKey)
             completion("Error: API Key not set. Please set it in Settings (Cmd+,).")
             return
         }
@@ -152,6 +166,7 @@ class LLMClient: ObservableObject {
         }
         
         guard let url = finalURL else {
+            AppAnalytics.trackEvent(.requestFailedInvalidUrl)
             completion("Error: Invalid URL.")
             return
         }
@@ -179,6 +194,7 @@ class LLMClient: ObservableObject {
         do {
             request.httpBody = try requestBody(systemPrompt: systemPrompt, messages: messages, model: model, apiFormat: apiFormat)
         } catch {
+            AppAnalytics.trackEvent(.requestFailedEncoding)
             completion("Failed to encode request: \(error.localizedDescription)")
             return
         }
@@ -196,6 +212,15 @@ class LLMClient: ObservableObject {
                     for try await line in bytes.lines {
                         bodyContent += line
                     }
+                    if !Task.isCancelled {
+                        switch httpResponse.statusCode {
+                        case 401, 403: AppAnalytics.trackEvent(.requestFailedAuthorization)
+                        case 429: AppAnalytics.trackEvent(.requestFailedRateLimit)
+                        case 400..<500: AppAnalytics.trackEvent(.requestFailedClient)
+                        case 500..<600: AppAnalytics.trackEvent(.requestFailedServer)
+                        default: AppAnalytics.trackEvent(.requestFailedHttp)
+                        }
+                    }
                     let statusMessage = HTTPURLResponse.localizedString(forStatusCode: httpResponse.statusCode)
                     DebugLogger.shared.log("API Error (\(httpResponse.statusCode)): \(bodyContent)", type: .error)
                     DispatchQueue.main.async {
@@ -207,6 +232,7 @@ class LLMClient: ObservableObject {
                 
                 var fullResponse = ""
                 var isSSE = false
+                var parsingFailed = false
                 
                 if let httpResponse = response as? HTTPURLResponse {
                     // Use case-insensitive header access
@@ -288,6 +314,7 @@ class LLMClient: ObservableObject {
                                 onUpdate(fullResponse)
                             }
                         } else {
+                            parsingFailed = true
                             if let bodyContent = String(data: collectedData, encoding: .utf8) {
                                 DebugLogger.shared.log("Non-SSE parse failed for \(apiFormat)", type: .error)
                                 fullResponse = bodyContent
@@ -296,6 +323,15 @@ class LLMClient: ObservableObject {
                     }
                 }
                 
+                if !Task.isCancelled {
+                    if parsingFailed {
+                        AppAnalytics.trackEvent(.requestFailedParse)
+                    } else if fullResponse.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        AppAnalytics.trackEvent(.requestEmptyResponse)
+                    } else {
+                        AppAnalytics.trackEvent(.requestSucceeded)
+                    }
+                }
                 DispatchQueue.main.async {
                     if !Task.isCancelled {
                         self.activeTasks.removeValue(forKey: sessionKey)
@@ -312,12 +348,16 @@ class LLMClient: ObservableObject {
                 if retryCount > 0 {
                     let nsError = error as NSError
                     if nsError.code == NSURLErrorNetworkConnectionLost || nsError.code == NSURLErrorCannotConnectToHost {
+                        AppAnalytics.trackEvent(.requestNetworkRetry)
                         DebugLogger.shared.log("Network error, retrying...", type: .error)
                         self.performRequest(systemPrompt: systemPrompt, messages: messages, sessionKey: sessionKey, retryCount: retryCount - 1, onUpdate: onUpdate, completion: completion)
                         return
                     }
                 }
                 
+                if !Task.isCancelled {
+                    AppAnalytics.trackEvent((error as NSError).code == NSURLErrorTimedOut ? .requestFailedTimeout : .requestFailedNetwork)
+                }
                 DebugLogger.shared.log("Streaming error: \(error.localizedDescription)", type: .error)
                 DispatchQueue.main.async {
                     if !Task.isCancelled {

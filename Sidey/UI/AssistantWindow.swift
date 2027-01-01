@@ -182,6 +182,7 @@ struct AssistantWindow: View {
     private var historyMenu: some View {
         Button {
             showingHistory.toggle()
+            if showingHistory { AppAnalytics.trackEvent(.historyOpened) }
         } label: {
             Image(systemName: "clock.arrow.circlepath")
                 .foregroundStyle(.secondary)
@@ -198,6 +199,7 @@ struct AssistantWindow: View {
         }
         .popover(isPresented: $showingHistory, arrowEdge: .bottom) {
             ResponseHistoryList(app: displayedApp) { item in
+                AppAnalytics.trackEvent(.historyItemOpened)
                 showingHistory = false
                 if quickPanel {
                     previewHistory(item)
@@ -484,6 +486,8 @@ struct AssistantWindow: View {
         }
         let bundle = displayedApp.bundleID
         guard llmClient.loadingStates["\(bundle)|\(prompt.id)"] != true else { return }
+        AppAnalytics.trackEvent(.quickAssistantSent)
+        AppAnalytics.trackEvent(userInput.isEmpty ? .quickClipboardUsed : .quickInputUsed)
         SelectionManager.shared.cancelCapture()
         if userInput.isEmpty { userInput = source }
         if selectedPrompt?.id != prompt.id { switchTo(bundleID: bundle, prompt: prompt) }
@@ -680,6 +684,7 @@ struct AssistantWindow: View {
                 
                 let availablePrompts = promptStore.getPrompts(for: targetBundleID)
                 if let prompt = availablePrompts.first(where: { $0.id == targetPromptID }) {
+                    AppAnalytics.trackEvent(.directAssistantSelected)
                     if quickPanel {
                         switchTo(bundleID: targetBundleID, prompt: prompt)
                         return
@@ -708,8 +713,9 @@ struct AssistantWindow: View {
                 for prompt in newPrompts {
                     promptStore.allPrompts.append(prompt)
                 }
-                promptStore.savePrompts()
-                
+                if promptStore.savePrompts() { AppAnalytics.trackEvent(.addAssistantBulk) }
+                else { AppAnalytics.trackEvent(.assistantSaveFailed) }
+
                 // Switch to the first newly added prompt
                 if let first = newPrompts.first {
                     switchTo(bundleID: contextDetector.currentBundleID, prompt: first)
@@ -739,6 +745,7 @@ struct AssistantWindow: View {
             HStack {
                 Spacer()
                 Button(L("Not Now")) {
+                    AppAnalytics.trackEvent(.popclipTipDismissed)
                     withAnimation {
                         hasDismissedPopClipTip = true
                     }
@@ -812,6 +819,7 @@ struct AssistantWindow: View {
             HStack {
                 Spacer()
                 Button(L("Enable Now")) {
+                    AppAnalytics.trackEvent(.accessibilityPermissionRequested)
                     permissionManager.checkAccessibility(prompt: true)
                 }
                 .buttonStyle(.borderedProminent)
@@ -1081,8 +1089,8 @@ struct AssistantWindow: View {
                                     if !contextDetector.currentBundleID.isEmpty {
                                         updatedPrompt.apps.append(contextDetector.currentBundleID)
                                         promptStore.allPrompts[idx] = updatedPrompt
-                                        promptStore.savePrompts()
-                                        
+                                        if promptStore.savePrompts() { AppAnalytics.trackEvent(.assistantAppMappingChanged) }
+
                                         // Notify to re-render using selectedPrompt if needed
                                         if selectedPrompt == nil {
                                             switchTo(bundleID: contextDetector.currentBundleID, prompt: updatedPrompt)
@@ -1098,8 +1106,9 @@ struct AssistantWindow: View {
                         let newPrompt = Prompt(id: UUID().uuidString, name: L("New Prompt"), system: L("You are a helpful assistant."), apps: contextDetector.currentBundleID.isEmpty ? [] : [contextDetector.currentBundleID])
                         promptStore.allPrompts.append(newPrompt)
                         promptStore.editingPromptID = newPrompt.id
-                        promptStore.savePrompts()
-                        
+                        if promptStore.savePrompts() { AppAnalytics.trackEvent(.addAssistant) }
+                        else { AppAnalytics.trackEvent(.assistantSaveFailed) }
+
                         // Ensure window is shown
                         settingsSelectedTab = "prompts"
                         AppDelegate.shared.showSettings()
@@ -1110,6 +1119,7 @@ struct AssistantWindow: View {
                     Button(action: {
                         contextDetector.refresh()
                         if !contextDetector.currentBundleID.isEmpty {
+                            AppAnalytics.trackEvent(.autoCreateOpened)
                             autoCreateContext = AutoCreateContext(apps: [(bundleID: contextDetector.currentBundleID, name: contextDetector.currentAppName)])
                         }
                     }) {
@@ -1139,6 +1149,7 @@ struct AssistantWindow: View {
                     Spacer()
                     
                     Button(action: {
+                        AppAnalytics.trackEvent(.assistantEditOpened)
                         settingsSelectedTab = "prompts"
                         promptStore.editingPromptID = selected.id
                         AppDelegate.shared.showSettings()
@@ -1187,6 +1198,7 @@ struct AssistantWindow: View {
             HStack(spacing: 8) {
                 if !userInput.isEmpty || !currentExchanges.isEmpty {
                     Button(action: {
+                        AppAnalytics.trackEvent(.inputCleared)
                         self.userInput = ""
                         self.inputWasFilledFromSelection = false
                         self.currentExchanges = []
@@ -1218,6 +1230,7 @@ struct AssistantWindow: View {
                 
                 if llmClient.loadingStates[currentSessionKey] == true {
                     Button(action: {
+                        AppAnalytics.trackEvent(.requestCancelled)
                         llmClient.stopRequest(sessionKey: currentSessionKey)
                         if userInput.isEmpty { userInput = lastSentMessage }
                         if let index = currentExchanges.lastIndex(where: { $0.aiResponse == L("Thinking...") }) {
@@ -1410,7 +1423,9 @@ struct AssistantWindow: View {
             if !quickPanel || hasContent {
                 Button {
                     NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(exchange.aiResponse, forType: .string)
+                    if NSPasteboard.general.setString(exchange.aiResponse, forType: .string) {
+                        AppAnalytics.trackEvent(.responseCopied)
+                    }
                     copied = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copied = false }
                 } label: {
@@ -1462,6 +1477,7 @@ struct AssistantWindow: View {
 
     private func clearAndCloseQuickPanel() {
         guard let panel, let quickApp else { return }
+        AppAnalytics.trackEvent(.quickAssistantCleared)
         for key in promptStates.keys {
             llmClient.stopRequest(sessionKey: key)
         }
@@ -1485,6 +1501,7 @@ struct AssistantWindow: View {
     }
 
     private func stopQuickResponse(_ exchange: MessageExchange) {
+        AppAnalytics.trackEvent(.requestCancelled)
         llmClient.stopRequest(sessionKey: currentSessionKey)
         if exchange.aiResponse == "Thinking..." || exchange.aiResponse.isEmpty {
             currentExchanges.removeLast()
@@ -1499,6 +1516,7 @@ struct AssistantWindow: View {
         
         let lastUserMessage = currentExchanges.last?.userMessage ?? ""
         if lastUserMessage.isEmpty { return }
+        AppAnalytics.trackEvent(.responseRetried)
         
         // Remove the last exchange to "retry" it
         currentExchanges.removeLast()
@@ -1520,6 +1538,7 @@ struct AssistantWindow: View {
         }
         
         if messageParts.isEmpty { return }
+        AppAnalytics.trackEvent(.regularAssistantSent)
         let messageToSend = messageParts.joined(separator: "\n")
         
         performSend(messageToSend: messageToSend, prompt: prompt)
@@ -1632,6 +1651,7 @@ struct AssistantWindow: View {
             )
             HistoryStore.shared.addInteraction(interaction)
             if isBackgroundCompletion {
+                AppAnalytics.trackEvent(.backgroundResponseCompleted)
                 // Background session completed
                 self.unreadSessions.insert(sessionKey)
                 DebugLogger.shared.log("Background task completed, sending notification for \(currentBundleID)|\(promptID).", type: .info)
@@ -1866,7 +1886,8 @@ struct AssistantWindow: View {
     private func cyclePrompt(forward: Bool = true) {
         let availablePrompts = promptStore.getPrompts(for: contextDetector.currentBundleID)
         guard !availablePrompts.isEmpty else { return }
-        
+        AppAnalytics.trackEvent(.assistantCycled)
+
         if let current = selectedPrompt, let currentIndex = availablePrompts.firstIndex(where: { $0.id == current.id }) {
             var nextIndex = forward ? (currentIndex + 1) : (currentIndex - 1)
             if nextIndex >= availablePrompts.count {
@@ -2081,8 +2102,14 @@ private struct ResponseHistoryList: View {
                                 }
                                 .buttonStyle(.plain)
                                 Button(role: .destructive) {
-                                    do { try store.deleteInteraction(id: item.id, for: app.bundleID); failed = false }
-                                    catch { failed = true }
+                                    do {
+                                        try store.deleteInteraction(id: item.id, for: app.bundleID)
+                                        failed = false
+                                        AppAnalytics.trackEvent(.historyItemDeleted)
+                                    } catch {
+                                        failed = true
+                                        AppAnalytics.trackEvent(.historyDeleteFailed)
+                                    }
                                 } label: {
                                     Label(L("Delete"), systemImage: "trash")
                                         .labelStyle(.iconOnly)
@@ -2113,8 +2140,14 @@ private struct ResponseHistoryList: View {
                     Spacer()
                     Button(role: .destructive) {
                         guard confirmingClear else { confirmingClear = true; return }
-                        do { try store.clearHistory(for: app.bundleID); failed = false }
-                        catch { failed = true }
+                        do {
+                            try store.clearHistory(for: app.bundleID)
+                            failed = false
+                            AppAnalytics.trackEvent(.historyCleared)
+                        } catch {
+                            failed = true
+                            AppAnalytics.trackEvent(.historyDeleteFailed)
+                        }
                         confirmingClear = false
                     } label: {
                         Text(L("Clear App History"))

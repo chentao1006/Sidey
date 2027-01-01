@@ -16,3 +16,16 @@ initialization, three-way field merges, stable preservation of divergent edits,
 late cloud completions, failed backups/saves, and retry/cancellation behavior.
 Real iCloud eviction/metadata delivery is handled by download requests, metadata
 inventory, and periodic retries; it is not emulated by these filesystem tests.
+
+
+## Usage analytics
+
+```sh
+bash Tests/run-analytics-tests.sh
+```
+
+This compiles the production event catalog and analytics wrapper with an
+in-memory SDK/preferences double. It checks the closed event catalog, legacy
+wire names, no unrestricted SDK calls, opt-in and revocation, main-thread
+delivery, batched flushing, and the documented daily heartbeat. Neither the
+production endpoint nor the user's preferences are accessed.

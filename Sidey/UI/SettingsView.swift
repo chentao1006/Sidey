@@ -43,6 +43,16 @@ struct SettingsView: View {
                 }
                 .tag("about")
         }
+        .onChangeCompatible(of: selectedTab) { tab in
+            switch tab {
+            case "prompts": AppAnalytics.trackEvent(.settingsPromptsOpened)
+            case "api": AppAnalytics.trackEvent(.settingsAiServiceOpened)
+            case "general": AppAnalytics.trackEvent(.settingsGeneralOpened)
+            case "data": AppAnalytics.trackEvent(.settingsDataOpened)
+            case "about": AppAnalytics.trackEvent(.settingsAboutOpened)
+            default: break
+            }
+        }
         .environment(\.locale, currentLocale)
         .frame(width: 580, height: 480)
         .id(appLanguage)
@@ -101,6 +111,7 @@ struct GeneralSettingsView: View {
                         } else {
                             UserDefaults.standard.set([newValue], forKey: "AppleLanguages")
                         }
+                        AppAnalytics.trackEvent(.languageChanged)
                         appLanguage = newValue
                     }
                 )) {
@@ -140,7 +151,10 @@ struct GeneralSettingsView: View {
                     }
                 }
                 .pickerStyle(.menu)
-                .onChangeCompatible(of: menuBarIcon) { _ in SyncManager.shared.syncToCloud() }
+                .onChangeCompatible(of: menuBarIcon) { _ in
+                    AppAnalytics.trackEvent(.menubarIconChanged)
+                    SyncManager.shared.syncToCloud()
+                }
                 
                 Picker(L("Window Type"), selection: $assistantWindowType) {
                     Text(L("Temporary Popover")).tag("menuBarPopover")
@@ -148,13 +162,16 @@ struct GeneralSettingsView: View {
                 }
                 .pickerStyle(.menu)
                 .onChangeCompatible(of: assistantWindowType) { _ in
+                    AppAnalytics.trackEvent(.windowTypeChanged)
                     AppDelegate.shared.applyAssistantWindowTypePreference()
                     SyncManager.shared.syncToCloud()
                 }
 
                 HStack {
                     Text(L("Window Opacity"))
-                    Slider(value: $windowOpacity, in: 0.5...1.0)
+                    Slider(value: $windowOpacity, in: 0.5...1.0, onEditingChanged: { editing in
+                        if !editing { AppAnalytics.trackEvent(.windowOpacityChanged) }
+                    })
                         .onChangeCompatible(of: windowOpacity) { _ in SyncManager.shared.syncToCloud() }
                     Text("\(Int(windowOpacity * 100))%")
                         .frame(width: 40, alignment: .trailing)
@@ -162,6 +179,9 @@ struct GeneralSettingsView: View {
 
                 Toggle(L("Always on top"), isOn: $alwaysOnTop)
                     .help(L("Keep the Assistant window above all other windows."))
+                    .onChangeCompatible(of: alwaysOnTop) { enabled in
+                        AppAnalytics.trackEvent(enabled ? .alwaysOnTopEnabled : .alwaysOnTopDisabled)
+                    }
             } header: {
                 Text(L("Appearance")).font(.headline)
             }
@@ -213,6 +233,7 @@ struct GeneralSettingsView: View {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .foregroundColor(.orange)
                             Button(L("Authorize...")) {
+                                AppAnalytics.trackEvent(.accessibilityPermissionRequested)
                                 permissionManager.checkAccessibility(prompt: true)
                                 // Standard system behavior: wait for user to come back
                             }
@@ -227,6 +248,9 @@ struct GeneralSettingsView: View {
                 Toggle(L("Quick Selection Capture"), isOn: $isSelectionCaptureEnabled)
                     .help(L("Show a floating button when text is selected in other apps."))
                     .disabled(!permissionManager.isAccessibilityGranted)
+                    .onChangeCompatible(of: isSelectionCaptureEnabled) { enabled in
+                        AppAnalytics.trackEvent(enabled ? .selectionCaptureEnabled : .selectionCaptureDisabled)
+                    }
                 #endif
             } header: {
                 Text(L("Permissions")).font(.headline)
@@ -248,9 +272,15 @@ struct GeneralSettingsView: View {
             Section {
                 Toggle(L("Window Docking"), isOn: $dockingManager.isAdsorptionEnabled)
                 .help(L("Attach the assistant to the side of the active application window."))
+                .onChangeCompatible(of: dockingManager.isAdsorptionEnabled) { enabled in
+                    AppAnalytics.trackEvent(enabled ? .windowDockingEnabled : .windowDockingDisabled)
+                }
                 
                 Toggle(L("Show Window Icon"), isOn: $dockingManager.isIconVisible)
                 .help(L("Show a small floating icon next to the active application window."))
+                .onChangeCompatible(of: dockingManager.isIconVisible) { enabled in
+                    AppAnalytics.trackEvent(enabled ? .windowCompanionEnabled : .windowCompanionDisabled)
+                }
                 
 
                 if dockingManager.isAdsorptionEnabled || dockingManager.isIconVisible {
@@ -260,6 +290,7 @@ struct GeneralSettingsView: View {
                         Text(L("Auto")).tag(DockingPosition.auto)
                     }
                     .pickerStyle(.segmented)
+                    .onChangeCompatible(of: dockingManager.dockingPosition) { _ in AppAnalytics.trackEvent(.dockingPositionChanged) }
                 }
             } header: {
                 Text(L("Window Companion")).font(.headline)
@@ -272,7 +303,10 @@ struct GeneralSettingsView: View {
                     Text(L("⌘+Return to Send, Return to Newline")).tag("cmdReturn")
                 }
                 .pickerStyle(.menu)
-                .onChangeCompatible(of: sendBehavior) { _ in SyncManager.shared.syncToCloud() }
+                .onChangeCompatible(of: sendBehavior) { _ in
+                    AppAnalytics.trackEvent(.sendBehaviorChanged)
+                    SyncManager.shared.syncToCloud()
+                }
 
                 Toggle(L("Launch at Login"), isOn: $launchAtLogin)
                     .help(L("Start the app automatically when you log in."))
@@ -281,11 +315,14 @@ struct GeneralSettingsView: View {
                         do {
                             if newValue {
                                 try service.register()
+                                AppAnalytics.trackEvent(.launchAtLoginEnabled)
                             } else {
                                 try service.unregister()
+                                AppAnalytics.trackEvent(.launchAtLoginDisabled)
                             }
                         } catch {
                             print("Failed to update login item: \(error)")
+                            AppAnalytics.trackEvent(.launchAtLoginFailed)
                             // Reset state if failed
                             launchAtLogin = service.status == .enabled
                         }
@@ -403,6 +440,7 @@ struct APISettingsView: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
                 .onChangeCompatible(of: usePublicService) { newValue in
+                    AppAnalytics.trackEvent(newValue ? .publicServiceSelected : .customServiceSelected)
                     if !newValue && baseURL.isEmpty {
                         baseURL = "https://"
                     }
@@ -420,7 +458,14 @@ struct APISettingsView: View {
 
             if !usePublicService {
                 Section {
-                    Picker(L("Provider"), selection: $provider) {
+                    Picker(L("Provider"), selection: Binding(
+                        get: { provider },
+                        set: { value in
+                            guard provider != value else { return }
+                            provider = value
+                            AppAnalytics.trackEvent(.providerPresetChanged)
+                        }
+                    )) {
                         ForEach(Self.providerPresets) { preset in
                             Text(preset.name).tag(preset.id)
                         }
@@ -434,7 +479,14 @@ struct APISettingsView: View {
                         SyncManager.shared.syncToCloud()
                     }
 
-                    Picker(L("API Format"), selection: $apiFormat) {
+                    Picker(L("API Format"), selection: Binding(
+                        get: { apiFormat },
+                        set: { value in
+                            guard apiFormat != value else { return }
+                            apiFormat = value
+                            AppAnalytics.trackEvent(.apiFormatChanged)
+                        }
+                    )) {
                         ForEach(Self.apiFormatOptions, id: \.0) { option in
                             Text(option.1).tag(option.0)
                         }
@@ -553,6 +605,7 @@ struct APISettingsView: View {
     }
     
     private func testConnection() {
+        AppAnalytics.trackEvent(.connectionTestStarted)
         isTesting = true
         testResult = nil
         
@@ -565,8 +618,10 @@ struct APISettingsView: View {
             
             if isError {
                 testResult = "❌ " + (response.isEmpty ? L("Unknown Error") : response)
+                AppAnalytics.trackEvent(.connectionTestFailed)
             } else {
                 testResult = "✅ " + L("Connection Successful")
+                AppAnalytics.trackEvent(.connectionTestSucceeded)
             }
         }
     }
@@ -592,6 +647,7 @@ struct PromptSettingsView: View {
                     }
                     .onMove { source, destination in
                         store.allPrompts.move(fromOffsets: source, toOffset: destination)
+                        AppAnalytics.trackEvent(.assistantReordered)
                         store.savePrompts()
                     }
                 }
@@ -603,8 +659,11 @@ struct PromptSettingsView: View {
                     Button(action: {
                         let newPrompt = Prompt(id: UUID().uuidString, name: L("New Prompt"), system: L("You are a helpful assistant."), apps: [])
                         store.allPrompts.append(newPrompt)
-                        AppAnalytics.trackEvent("add_assistant")
-                        store.savePrompts()
+                        if store.savePrompts() {
+                            AppAnalytics.trackEvent(.addAssistant)
+                        } else {
+                            AppAnalytics.trackEvent(.assistantSaveFailed)
+                        }
                         selectedPromptID = newPrompt.id
                     }) {
                         Image(systemName: "plus")
@@ -630,6 +689,7 @@ struct PromptSettingsView: View {
                     Button(action: {
                         autoCreateApps = []
                         showingAutoCreateSheet = true
+                        AppAnalytics.trackEvent(.autoCreateOpened)
                     }) {
                         Image(systemName: "wand.and.stars")
                             .frame(width: 24, height: 24)
@@ -676,6 +736,7 @@ struct PromptSettingsView: View {
                             get: { store.allPrompts[index].contextMessageCount ?? 5 },
                             set: { newValue in
                                 store.allPrompts[index].contextMessageCount = newValue
+                                AppAnalytics.trackEvent(.contextLimitChanged)
                                 store.savePrompts()
                             }
                         )) {
@@ -706,7 +767,7 @@ struct PromptSettingsView: View {
                                             }
                                         }
                                     }
-                                    store.savePrompts()
+                                    if store.savePrompts() { AppAnalytics.trackEvent(.assistantAppMappingChanged) }
                                 }
                             }
                             .buttonStyle(.bordered)
@@ -715,7 +776,7 @@ struct PromptSettingsView: View {
                             if !store.allPrompts[index].apps.contains("*") {
                                 Button(L("Match All (*)")) {
                                     store.allPrompts[index].apps.insert("*", at: 0)
-                                    store.savePrompts()
+                                    if store.savePrompts() { AppAnalytics.trackEvent(.assistantAppMappingChanged) }
                                 }
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
@@ -726,7 +787,7 @@ struct PromptSettingsView: View {
                         ForEach(store.allPrompts[index].apps, id: \.self) { appID in
                             AppInfoRow(bundleID: appID) {
                                 store.allPrompts[index].apps.removeAll(where: { $0 == appID })
-                                store.savePrompts()
+                                if store.savePrompts() { AppAnalytics.trackEvent(.assistantAppMappingChanged) }
                             }
                             .id("\(appLanguage)_\(appID)")
                         }
@@ -759,7 +820,8 @@ struct PromptSettingsView: View {
             Button(L("Delete"), role: .destructive) {
                 if let id = promptToDelete {
                     store.allPrompts.removeAll(where: { $0.id == id })
-                    store.savePrompts(allowEmpty: true)
+                    if store.savePrompts(allowEmpty: true) { AppAnalytics.trackEvent(.assistantDeleted) }
+                    else { AppAnalytics.trackEvent(.assistantSaveFailed) }
                     if selectedPromptID == id {
                         selectedPromptID = nil
                     }
@@ -774,8 +836,8 @@ struct PromptSettingsView: View {
                 for prompt in newPrompts {
                     store.allPrompts.append(prompt)
                 }
-                AppAnalytics.trackEvent("add_assistant_bulk")
-                store.savePrompts()
+                if store.savePrompts() { AppAnalytics.trackEvent(.addAssistantBulk) }
+                else { AppAnalytics.trackEvent(.assistantSaveFailed) }
                 if let first = newPrompts.first {
                     selectedPromptID = first.id
                 }
@@ -903,6 +965,7 @@ struct ShortcutRecorderView: View {
             keyCode = code
             modifiers = carbonFlags
             HotKeyManager.shared.registerHotkey()
+            AppAnalytics.trackEvent(.globalShortcutChanged)
             SyncManager.shared.syncToCloud()
             isRecording = false
             stopRecording()
@@ -934,6 +997,9 @@ struct DataSettingsView: View {
         Form {
             Section {
                 Toggle(L("iCloud Sync"), isOn: $store.isiCloudSyncEnabled)
+                    .onChangeCompatible(of: store.isiCloudSyncEnabled) { enabled in
+                        AppAnalytics.trackEvent(enabled ? .icloudSyncEnabled : .icloudSyncDisabled)
+                    }
                 Text(L("Sync settings and prompts across your devices using iCloud."))
                     .font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
             } header: { Text(L("iCloud Sync")).font(.headline) }
@@ -941,19 +1007,23 @@ struct DataSettingsView: View {
             Section {
                 HStack {
                     Button(action: {
+                        AppAnalytics.trackEvent(.backupExportStarted)
                         if let _ = store.exportBackup() {
+                            AppAnalytics.trackEvent(.backupExportSucceeded)
                             exportSuccess = true
                             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { exportSuccess = false }
-                        }
+                        } else { AppAnalytics.trackEvent(.backupExportNotCompleted) }
                     }) {
                         Label(exportSuccess ? L("Exported!") : L("Export Backup..."), systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
                     }.buttonStyle(.bordered)
                     
                     Button(action: {
+                        AppAnalytics.trackEvent(.backupImportStarted)
                         if store.importBackup() {
+                            AppAnalytics.trackEvent(.backupImportSucceeded)
                             importSuccess = true
                             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { importSuccess = false }
-                        }
+                        } else { AppAnalytics.trackEvent(.backupImportNotCompleted) }
                     }) {
                         Label(importSuccess ? L("Imported!") : L("Import Backup..."), systemImage: "square.and.arrow.down").frame(maxWidth: .infinity)
                     }.buttonStyle(.bordered)
@@ -989,7 +1059,7 @@ struct DataSettingsView: View {
                     }.frame(height: 200).frame(maxWidth: .infinity).background(Color(NSColor.textBackgroundColor)).cornerRadius(4).overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.secondary.opacity(0.2), lineWidth: 1))
                     HStack {
                         Spacer()
-                        Button(L("Clear Logs")) { logger.clear() }.buttonStyle(.borderless).controlSize(.small).foregroundColor(.red)
+                        Button(L("Clear Logs")) { logger.clear(); AppAnalytics.trackEvent(.debugLogsCleared) }.buttonStyle(.borderless).controlSize(.small).foregroundColor(.red)
                     }.padding(.top, 4)
                 }.frame(maxWidth: .infinity)
             } header: { Text(L("Debug Logs")).font(.headline) }
@@ -1018,7 +1088,7 @@ struct AboutSettingsView: View {
                 Text(L("Sidey")).font(.title).fontWeight(.bold)
                 Text("\(L("Version")) \(version)").font(.subheadline).foregroundColor(.secondary)
                 #if !APPSTORE
-                Button(action: { updater.checkForUpdates() }) { Label(L("Check for Updates..."), systemImage: "arrow.clockwise.circle") }.buttonStyle(.bordered).disabled(!updater.canCheckForUpdates).padding(.top, 4)
+                Button(action: { AppAnalytics.trackEvent(.checkForUpdates); updater.checkForUpdates() }) { Label(L("Check for Updates..."), systemImage: "arrow.clockwise.circle") }.buttonStyle(.bordered).disabled(!updater.canCheckForUpdates).padding(.top, 4)
                 #endif
             }
 
@@ -1029,6 +1099,7 @@ struct AboutSettingsView: View {
                 .onChange(of: allowAnalytics) { newValue in
                     if newValue {
                         AppAnalytics.initialize()
+                        AppAnalytics.trackEvent(.analyticsEnabled)
                     }
                 }
                 .padding(.top, 10)
@@ -1191,6 +1262,7 @@ struct AutoCreatePromptsSheet: View {
     private func generateSuggestions(_ targetApps: [(bundleID: String, name: String)]? = nil) {
         let activeApps = targetApps ?? self.apps
         if activeApps.isEmpty { return }
+        AppAnalytics.trackEvent(.autoCreateGenerationStarted)
         
         isGenerating = true; errorMessage = nil; suggestions = []
         let appDescriptions = activeApps.map { "\($0.name) (\($0.bundleID))" }.joined(separator: ", ")
@@ -1224,8 +1296,10 @@ STRICT RULES:
             }
             struct RawSuggestion: Codable { let name: String; let system: String }
             guard let data = jsonStr.data(using: .utf8), let raw = try? JSONDecoder().decode([RawSuggestion].self, from: data) else {
+                AppAnalytics.trackEvent(.autoCreateGenerationFailed)
                 errorMessage = L("Failed to parse AI response. Please try again."); isGenerating = false; return
             }
+            AppAnalytics.trackEvent(.autoCreateGenerationSucceeded)
             suggestions = raw.map { PromptSuggestion(name: $0.name, system: $0.system) }; isGenerating = false
         }
     }

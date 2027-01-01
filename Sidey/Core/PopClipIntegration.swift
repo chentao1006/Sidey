@@ -68,6 +68,7 @@ enum PopClipIntegration {
     }
     
     static func installExtension() {
+        AppAnalytics.trackEvent(.popclipInstallRequested)
         do {
             let extensionURL = try preparedExtensionURL()
             openExtension(extensionURL)
@@ -176,6 +177,7 @@ enum PopClipIntegration {
     }
     
     private static func showInstallError(_ error: Error) {
+        AppAnalytics.trackEvent(.popclipInstallFailed)
         DispatchQueue.main.async {
             let alert = NSAlert()
             alert.messageText = "Unable to install PopClip plugin"
@@ -186,6 +188,7 @@ enum PopClipIntegration {
     }
     
     private static func markExtensionInstalled() {
+        AppAnalytics.trackEvent(.popclipInstallHandoffSucceeded)
         DispatchQueue.main.async {
             UserDefaults.standard.set(true, forKey: extensionInstalledKey)
             NotificationCenter.default.post(name: installStateDidChangeNotification, object: nil)

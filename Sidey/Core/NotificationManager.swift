@@ -34,6 +34,7 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
                     self.enqueueNotification(title: title, body: body, bundleID: bundleID, promptID: promptID, historyID: historyID)
                 }
             case .denied:
+                AppAnalytics.trackEvent(.notificationPermissionBlocked)
                 DebugLogger.shared.log("Notification skipped because permission is denied.", type: .error)
             @unknown default:
                 DebugLogger.shared.log("Notification skipped because permission status is unknown.", type: .error)
@@ -45,12 +46,15 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         DispatchQueue.main.async {
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, error in
                 if granted {
+                    AppAnalytics.trackEvent(.notificationPermissionGranted)
                     DebugLogger.shared.log("Notification permission granted.", type: .info)
                     onGranted?()
                 } else if let error = error {
+                    AppAnalytics.trackEvent(.notificationPermissionFailed)
                     DebugLogger.shared.log("Notification permission error: \(error.localizedDescription)", type: .error)
                 } else {
                     DebugLogger.shared.log("Notification permission not granted.", type: .error)
+                    AppAnalytics.trackEvent(.notificationPermissionDeclined)
                 }
             }
         }
@@ -71,8 +75,10 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         UNUserNotificationCenter.current().add(request) { error in
             if let error = error {
                 DebugLogger.shared.log("Error adding notification: \(error.localizedDescription)", type: .error)
+                AppAnalytics.trackEvent(.notificationEnqueueFailed)
             } else {
                 DebugLogger.shared.log("Notification enqueued for \(bundleID)|\(promptID).", type: .info)
+                AppAnalytics.trackEvent(.notificationEnqueued)
             }
         }
     }
@@ -116,6 +122,7 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
             completionHandler()
             return
         }
+        AppAnalytics.trackEvent(.notificationOpened)
         let historyID = (info["historyID"] as? String).flatMap(UUID.init(uuidString:))
         DispatchQueue.main.async {
             self.pendingResponse = (bundleID, promptID, historyID)

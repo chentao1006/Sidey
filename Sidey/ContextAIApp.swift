@@ -5,11 +5,137 @@ import Carbon
 import Aptabase
 import Combine
 
+// Fixed wire names only: accepting a closed enum prevents accidental transmission
+// of user strings, selected text, URLs, app identifiers, or error descriptions.
+enum AnalyticsEvent: String, CaseIterable {
+    case accessibilityPermissionRequested = "accessibility_permission_requested"
+    case addAssistant = "add_assistant"
+    case addAssistantBulk = "add_assistant_bulk"
+    case alwaysOnTopDisabled = "always_on_top_disabled"
+    case alwaysOnTopEnabled = "always_on_top_enabled"
+    case analyticsEnabled = "analytics_enabled"
+    case apiFormatChanged = "api_format_changed"
+    case appReopened = "app_reopened"
+    case assistantAppMappingChanged = "assistant_app_mapping_changed"
+    case assistantCursorOpened = "assistant_cursor_opened"
+    case assistantCycled = "assistant_cycled"
+    case assistantDeleted = "assistant_deleted"
+    case assistantEditOpened = "assistant_edit_opened"
+    case assistantHotkeyOpened = "assistant_hotkey_opened"
+    case assistantMenubarClosed = "assistant_menubar_closed"
+    case assistantMenubarOpened = "assistant_menubar_opened"
+    case assistantPopoverOpened = "assistant_popover_opened"
+    case assistantRegularOpened = "assistant_regular_opened"
+    case assistantReordered = "assistant_reordered"
+    case assistantSaveFailed = "assistant_save_failed"
+    case autoCreateGenerationFailed = "auto_create_generation_failed"
+    case autoCreateGenerationStarted = "auto_create_generation_started"
+    case autoCreateGenerationSucceeded = "auto_create_generation_succeeded"
+    case autoCreateOpened = "auto_create_opened"
+    case backgroundResponseCompleted = "background_response_completed"
+    case backupExportNotCompleted = "backup_export_not_completed"
+    case backupExportStarted = "backup_export_started"
+    case backupExportSucceeded = "backup_export_succeeded"
+    case backupImportNotCompleted = "backup_import_not_completed"
+    case backupImportStarted = "backup_import_started"
+    case backupImportSucceeded = "backup_import_succeeded"
+    case checkForUpdates = "check_for_updates"
+    case connectionTestFailed = "connection_test_failed"
+    case connectionTestStarted = "connection_test_started"
+    case connectionTestSucceeded = "connection_test_succeeded"
+    case contextLimitChanged = "context_limit_changed"
+    case customServiceSelected = "custom_service_selected"
+    case debugLogsCleared = "debug_logs_cleared"
+    case directAssistantSelected = "direct_assistant_selected"
+    case dockingPositionChanged = "docking_position_changed"
+    case globalShortcutChanged = "global_shortcut_changed"
+    case historyCleared = "history_cleared"
+    case historyDeleteFailed = "history_delete_failed"
+    case historyItemDeleted = "history_item_deleted"
+    case historyItemOpened = "history_item_opened"
+    case historyOpened = "history_opened"
+    case icloudSyncDisabled = "icloud_sync_disabled"
+    case icloudSyncEnabled = "icloud_sync_enabled"
+    case inputCleared = "input_cleared"
+    case languageChanged = "language_changed"
+    case launchAtLoginDisabled = "launch_at_login_disabled"
+    case launchAtLoginEnabled = "launch_at_login_enabled"
+    case launchAtLoginFailed = "launch_at_login_failed"
+    case menubarContextMenuOpened = "menubar_context_menu_opened"
+    case menubarDirectAssistant = "menubar_direct_assistant"
+    case menubarIconChanged = "menubar_icon_changed"
+    case notificationEnqueueFailed = "notification_enqueue_failed"
+    case notificationEnqueued = "notification_enqueued"
+    case notificationOpened = "notification_opened"
+    case notificationPermissionBlocked = "notification_permission_blocked"
+    case notificationPermissionDeclined = "notification_permission_declined"
+    case notificationPermissionFailed = "notification_permission_failed"
+    case notificationPermissionGranted = "notification_permission_granted"
+    case popclipInstallFailed = "popclip_install_failed"
+    case popclipInstallHandoffSucceeded = "popclip_install_handoff_succeeded"
+    case popclipInstallRequested = "popclip_install_requested"
+    case popclipTipDismissed = "popclip_tip_dismissed"
+    case providerPresetChanged = "provider_preset_changed"
+    case publicServiceSelected = "public_service_selected"
+    case quickAssistantCleared = "quick_assistant_cleared"
+    case quickAssistantSent = "quick_assistant_sent"
+    case quickClipboardUsed = "quick_clipboard_used"
+    case quickInputUsed = "quick_input_used"
+    case quit = "quit"
+    case regularAssistantSent = "regular_assistant_sent"
+    case requestCancelled = "request_cancelled"
+    case requestCustomService = "request_custom_service"
+    case requestEmptyResponse = "request_empty_response"
+    case requestFailedAuthorization = "request_failed_authorization"
+    case requestFailedClient = "request_failed_client"
+    case requestFailedEncoding = "request_failed_encoding"
+    case requestFailedHttp = "request_failed_http"
+    case requestFailedInvalidUrl = "request_failed_invalid_url"
+    case requestFailedMissingKey = "request_failed_missing_key"
+    case requestFailedNetwork = "request_failed_network"
+    case requestFailedParse = "request_failed_parse"
+    case requestFailedRateLimit = "request_failed_rate_limit"
+    case requestFailedServer = "request_failed_server"
+    case requestFailedTimeout = "request_failed_timeout"
+    case requestFormatAnthropic = "request_format_anthropic"
+    case requestFormatGemini = "request_format_gemini"
+    case requestFormatOllama = "request_format_ollama"
+    case requestFormatOpenai = "request_format_openai"
+    case requestNetworkRetry = "request_network_retry"
+    case requestPublicService = "request_public_service"
+    case requestSucceeded = "request_succeeded"
+    case responseCopied = "response_copied"
+    case responseRetried = "response_retried"
+    case selectionCaptureDisabled = "selection_capture_disabled"
+    case selectionCaptureEnabled = "selection_capture_enabled"
+    case selectionCaptureUsed = "selection_capture_used"
+    case sendBehaviorChanged = "send_behavior_changed"
+    case sendRequest = "send_request"
+    case settingsAboutOpened = "settings_about_opened"
+    case settingsAiServiceOpened = "settings_ai_service_opened"
+    case settingsDataOpened = "settings_data_opened"
+    case settingsGeneralOpened = "settings_general_opened"
+    case settingsPromptsOpened = "settings_prompts_opened"
+    case showAssistant = "show_assistant"
+    case showSettings = "show_settings"
+    case urlSendOpened = "url_send_opened"
+    case windowCompanionDirectAssistant = "window_companion_direct_assistant"
+    case windowCompanionDisabled = "window_companion_disabled"
+    case windowCompanionEnabled = "window_companion_enabled"
+    case windowCompanionOpened = "window_companion_opened"
+    case windowDockingDisabled = "window_docking_disabled"
+    case windowDockingEnabled = "window_docking_enabled"
+    case windowOpacityChanged = "window_opacity_changed"
+    case windowTypeChanged = "window_type_changed"
+    case windowTypeMenuChanged = "window_type_menu_changed"
+}
+
 enum AppAnalytics {
     static let appKey = "A-SH-90f81c06638f080a99b619e492ed5482"
 
     private static var initialized = false
     private static var lastHeartbeat: Date?
+    private static var pendingFeatureFlush = false
 
     static func initialize() {
         guard !initialized else { return }
@@ -17,10 +143,27 @@ enum AppAnalytics {
         Aptabase.shared.initialize(appKey: appKey, with: InitOptions(host: "https://appstats.ct106.cc"))
     }
 
-    static func trackEvent(_ name: String) {
+    static func trackEvent(_ event: AnalyticsEvent) {
         guard UserDefaults.standard.bool(forKey: "allowAnalytics") else { return }
-        Aptabase.shared.trackEvent(name)
-        Aptabase.shared.flush()
+        // Keep the SDK on the main queue and recheck consent before recording an
+        // event originating from an asynchronous request or notification callback.
+        if Thread.isMainThread {
+            Aptabase.shared.trackEvent(event.rawValue)
+            // Multiple events for one action should use the SDK batch rather
+            // than each creating a separate HTTP request. Keep the existing
+            // heartbeat and 60-second fallback flush for menu bar sessions.
+            if event == .quit {
+                Aptabase.shared.flush()
+            } else if !pendingFeatureFlush {
+                pendingFeatureFlush = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                    pendingFeatureFlush = false
+                    Aptabase.shared.flush()
+                }
+            }
+        } else {
+            DispatchQueue.main.async { trackEvent(event) }
+        }
     }
 
     // Menu bar apps may never become active; do not depend on the SDK's
@@ -413,6 +556,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 if response == .alertFirstButtonReturn {
                     UserDefaults.standard.set(true, forKey: "allowAnalytics")
                     AppAnalytics.initialize()
+                    AppAnalytics.trackEvent(.analyticsEnabled)
                 }
             }
             
@@ -422,6 +566,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                     if response == .alertFirstButtonReturn {
                         UserDefaults.standard.set(true, forKey: "allowAnalytics")
                         AppAnalytics.initialize()
+                        AppAnalytics.trackEvent(.analyticsEnabled)
                     }
                 }
             } else {
@@ -441,6 +586,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         switch url.host?.lowercased() {
         case "send":
+            AppAnalytics.trackEvent(.urlSendOpened)
             handleSendURL(url)
         default:
             break
@@ -503,8 +649,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         
         let iconView = AdsorptionIconView(onClick: { [weak self] in
+            AppAnalytics.trackEvent(.windowCompanionOpened)
             self?.showAssistant()
         }, onClickWithAssistant: { [weak self] promptID in
+            AppAnalytics.trackEvent(.windowCompanionDirectAssistant)
             let bundleID = DockingManager.shared.lastObservedBundleID ?? ContextDetector.shared.currentBundleID
             self?.showAssistant(bundleID: bundleID)
             NotificationCenter.default.post(name: Notification.Name("SideyDirectSend"), object: nil, userInfo: [
@@ -519,11 +667,19 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     
     func showAssistant(targetScreen: NSScreen? = nil, shouldActivate: Bool = true,
                        placement: QuickAssistantPanel.Placement = .center, bundleID: String? = nil) {
-        AppAnalytics.trackEvent("show_assistant")
+        AppAnalytics.trackEvent(.showAssistant)
+        switch placement {
+        case .hotKey: AppAnalytics.trackEvent(.assistantHotkeyOpened)
+        case .menuBar: AppAnalytics.trackEvent(.assistantMenubarOpened)
+        case .cursor: AppAnalytics.trackEvent(.assistantCursorOpened)
+        case .center: break
+        }
         if usesRegularAssistantWindow {
+            AppAnalytics.trackEvent(.assistantRegularOpened)
             showStandardAssistant(targetScreen: targetScreen, shouldActivate: shouldActivate,
                                   positionInputAtMouse: placement == .cursor || placement == .hotKey)
         } else {
+            AppAnalytics.trackEvent(.assistantPopoverOpened)
             showQuickPanel(for: bundleID ?? contextDetector.currentBundleID, on: targetScreen ?? screenForMouseCursor(), placement: placement)
         }
     }
@@ -536,6 +692,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if let panel = target as? QuickAssistantPanel, panel.hasDraft || panel.hasResponse { return }
         captureSelectedTextForAssistantAsync { [weak self, weak target] text in
             if let text, target?.isVisible == true {
+                AppAnalytics.trackEvent(.selectionCaptureUsed)
                 self?.queueSelectedTextForAssistant(text, bundleID: bundleID)
                 self?.notifyPendingSelectedTextIfNeeded()
             }
@@ -681,6 +838,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func toggleAssistantWindowType() {
         let nextType = usesRegularAssistantWindow ? "menuBarPopover" : "regularWindow"
         UserDefaults.standard.set(nextType, forKey: "assistantWindowType")
+        AppAnalytics.trackEvent(.windowTypeMenuChanged)
         applyAssistantWindowTypePreference()
         SyncManager.shared.syncToCloud()
         
@@ -853,7 +1011,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     
     func showSettings() {
-        AppAnalytics.trackEvent("show_settings")
+        AppAnalytics.trackEvent(.showSettings)
         if settingsWindow == nil {
             let window = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 500, height: 600),
@@ -928,6 +1086,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        AppAnalytics.trackEvent(.appReopened)
         showAssistantWithCurrentSelection()
         return true
     }
@@ -1101,11 +1260,13 @@ extension AppDelegate: NSMenuDelegate {
 
         if isRightClick {
             if let panel = quickPanels[contextDetector.currentBundleID], !panel.hasResponse { panel.orderOut(nil) }
+            AppAnalytics.trackEvent(.menubarContextMenuOpened)
             if let menu = statusMenu {
                 statusItem?.popUpMenu(menu)
             }
         } else if !usesRegularAssistantWindow, let panel = quickPanels[contextDetector.currentBundleID],
                   panel.isVisible, panel.isKeyWindow {
+            AppAnalytics.trackEvent(.assistantMenubarClosed)
             closeQuickAssistantPanel(panel, returnFocus: true)
         } else {
             showAssistantWithCurrentSelection(placement: .menuBar)
@@ -1165,6 +1326,7 @@ extension AppDelegate: NSMenuDelegate {
               let bundleID = info["bundleID"],
               let promptID = info["promptID"] else { return }
         
+        AppAnalytics.trackEvent(.menubarDirectAssistant)
         showAssistantWithCurrentSelection(placement: .menuBar)
         NotificationCenter.default.post(name: Notification.Name("SideyDirectSend"), object: nil, userInfo: ["bundleID": bundleID, "promptID": promptID])
     }
@@ -1183,11 +1345,13 @@ extension AppDelegate: NSMenuDelegate {
     
     #if !APPSTORE
     @objc private func checkForUpdatesAction() {
+        AppAnalytics.trackEvent(.checkForUpdates)
         updaterViewModel.checkForUpdates()
     }
     #endif
     
     @objc private func quitAction() {
+        AppAnalytics.trackEvent(.quit)
         NSApplication.shared.terminate(nil)
     }
 }
