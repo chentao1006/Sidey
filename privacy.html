@@ -193,7 +193,7 @@
     <header id="en">
         <div class="badge">Sidey Privacy Policy</div>
         <h1>Privacy Policy</h1>
-        <p class="last-updated">Last updated: December 2026</p>
+        <p class="last-updated">Last updated: January 2027</p>
     </header>
 
     <div class="section">
@@ -209,6 +209,7 @@
             <li>Feature-use events are sent only when you enable sharing anonymous usage data in Settings → About.</li>
             <li>A basic daily active-use check-in may be sent when Sidey starts and at the beginning of subsequent days while it remains running, independently of that setting.</li>
             <li>Updated builds send these analytics over HTTPS to the developer-operated AppStats service at <code>appstats.ct106.cc</code>. Older builds continue to send analytics to <a href="https://aptabase.com/legal/privacy">Aptabase</a>. The analytics help the developer understand basic app usage.</li>
+            <li>AppStats records approximate country information when available. It derives an app-specific, daily rotating pseudonymous identifier from the connecting IP address and user-agent or technical environment to estimate daily usage and distinguish sessions. Raw IP addresses are not kept in the analytics database; the daily identifiers are not account IDs and are not designed to track users across days or apps.</li>
         </ul>
     </div>
 
@@ -218,10 +219,10 @@
             Sidey functions as a client for AI services (such as OpenAI). When you interact with the assistant:
         </p>
         <ul>
-            <li>Your chat messages and system prompts are sent directly to the <strong>API provider</strong> (e.g., OpenAI) that you have configured in the settings.</li>
-            <li>This data transmission occurs over encrypted HTTPS connections directly from your device to the API endpoint.</li>
-            <li>The developer of Sidey does not act as a middleman and cannot access these communications.</li>
-            <li>Please refer to your API provider's privacy policy for information on how they handle your data.</li>
+            <li><strong>Custom API:</strong> When you choose your own API service, your submitted chat messages, system prompts and any selected or attached text included in the request are sent directly from your device to the API endpoint you configure. The Sidey developer's public service does not relay these requests. Use HTTPS for remote services; local providers may use a local connection.</li>
+            <li><strong>Built-in public AI service:</strong> When you use the public service, the submitted content is sent over HTTPS to the developer-operated gateway, which routes the request to an AI provider to generate the response. Your installation's randomly generated device identifier and time-limited authentication token are sent to the gateway to enforce service limits and prevent abuse. The gateway stores hashed device-related counters for up to one minute and one day, respectively; it does not forward these authentication headers to the inference provider.</li>
+            <li><strong>Gateway logging:</strong> Since January 2027, the public AI gateway no longer logs request or response bodies, raw error messages, or identifying client headers; gateway observability logging has been disabled. Its previous implementation could store request content, error responses and technical request metadata in the developer's operational logs. Existing historical records are separate from AppStats analytics; this change does not imply that previous logs have already been deleted.</li>
+            <li>AI providers must process the content in order to return a response. Their retention and handling of that content are governed by their own policies; use a custom provider if you prefer to choose those terms yourself. Do not submit information you do not wish to share with the selected AI service.</li>
         </ul>
     </div>
 
@@ -269,7 +270,7 @@
     <header>
         <div class="badge">Sidey 隐私政策</div>
         <h1>隐私政策</h1>
-        <p class="last-updated">最后更新：2026年12月</p>
+        <p class="last-updated">最后更新：2027年1月</p>
     </header>
 
     <div class="section">
@@ -285,6 +286,7 @@
             <li>仅在您于「设置 → 关于」中启用分享匿名使用数据时，才发送功能使用事件。</li>
             <li>每日活跃事件不受该设置控制，旁白启动时及持续运行期间的后续日期开始时可能发送。</li>
             <li>更新后的版本通过 HTTPS 将统计发送至开发者自建的 AppStats 服务 <code>appstats.ct106.cc</code>；旧版本仍将统计发送至 <a href="https://aptabase.com/legal/privacy">Aptabase</a>。统计用于帮助开发者了解基本使用情况。</li>
+            <li>AppStats 在可用时记录大致国家或地区。服务使用连接 IP 地址与用户代理或技术环境生成按应用和日期轮换的假名标识，用于估算每日使用情况及区分会话。统计数据库不保留原始 IP 地址；这些每日标识不是账号 ID，也不用于跨天或跨应用跟踪用户。</li>
         </ul>
     </div>
 
@@ -294,10 +296,10 @@
             Sidey 作为 AI 服务（如 OpenAI）的客户端运行。当您与助手交互时：
         </p>
         <ul>
-            <li>您的聊天信息和系统提示词将直接发送给您在设置中配置的 <strong>API 提供商</strong>（如 OpenAI）。</li>
-            <li>这些数据通过加密的 HTTPS 连接直接从您的设备发送到 API 端点。</li>
-            <li>Sidey 的开发者不充当中间人，无法访问这些通信内容。</li>
-            <li>关于 API 提供商如何处理您的数据，请参考其各自的隐私政策。</li>
+            <li><strong>自定义 API：</strong> 选择自定义服务时，您提交的聊天信息、系统提示词以及本次请求实际附带的选中文字或其他文本，将由您的设备直接发送至您配置的 API 端点，不经过开发者的公共服务。远程服务建议使用 HTTPS，本地服务可以使用本地连接。</li>
+            <li><strong>内置公共 AI 服务：</strong> 使用公共服务时，您提交的内容经 HTTPS 发送至开发者运营的网关，由网关转交 AI 提供商生成回复。为实施服务限额及防止滥用，设备端随机生成的安装标识和时效性认证令牌会发送至网关。网关使用设备标识的散列值保存按分钟和按天的计数，分别在一分钟和一天后过期，不会将这些认证头转发给推理提供商。</li>
+            <li><strong>网关日志：</strong> 自 2027 年 1 月起，公共 AI 网关不再记录请求或响应正文、原始错误信息及可识别客户端的请求头，并已关闭网关观测日志。此前的实现可能将请求内容、错误响应及技术请求信息保存在开发者的运维日志中。历史记录与 AppStats 使用统计相互独立，本次改动并不意味着此前日志已全部删除。</li>
+            <li>AI 提供商需要处理请求内容才能返回结果，其数据保留与处理规则以各自政策为准；如希望自行选择这些条款，可使用自定义 API。请勿向所选 AI 服务提交您不希望共享的信息。</li>
         </ul>
     </div>
 
