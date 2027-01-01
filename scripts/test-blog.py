@@ -24,6 +24,11 @@ class Tags(HTMLParser):
 locs={n.text for n in ET.parse(ROOT/'sitemap.xml').iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')}
 for lang,other in [('en','zh-hans'),('zh-hans','en')]:
     index=(ROOT/'blog'/lang/'index.html').read_text()
+    assert f'<h1>{("博客" if lang=="zh-hans" else "Blog")}</h1>' in index
+    assert 'class="story-content story-list"' in index
+    assert f'/blog/site.css?v={generator["CSS_VERSION"]}' in index
+    assert 'class="language-globe"' in index
+    assert f'href="/blog/{other}/"' in index
     homepage=(ROOT/lang/'index.html').read_text()
     badges=re.findall(generator['BADGE_PATTERN'],homepage)
     assert badges
@@ -31,11 +36,16 @@ for lang,other in [('en','zh-hans'),('zh-hans','en')]:
         url=f'https://sidey.ct106.com/blog/{lang}/{slug}/'
         alternate=f'https://sidey.ct106.com/blog/{other}/{slug}/'
         article=(ROOT/'blog'/lang/slug/'index.html').read_text()
+        publication=generator["PUBLICATION_DATES"][slug]
+        assert index.count(f'<time class="story-date" datetime="{publication}">') == 1
+        assert article.count(f'<time class="story-date" datetime="{publication}">') == 1
+        assert '<main class="story-content story-article">' in article
+        assert f'href="/blog/{other}/{slug}/"' in article
         assert url in locs and alternate in locs
         assert f'rel="canonical" href="{url}"' in article
         assert alternate in article
         assert index.count(f'href="/blog/{lang}/{slug}/"') == 1
-        card=re.search(r'<section class="story-card"><h2><a href="/blog/'+lang+'/'+slug+r'/">.*?</a></h2><p>(.*?)</p></section>',index,re.S)
+        card=re.search(r'<section class="story-card"><time class="story-date" datetime="[^"]+">[^<]+</time><h2><a href="/blog/'+lang+'/'+slug+r'/">.*?</a></h2><p>(.*?)</p></section>',index,re.S)
         assert card and card[1]
         count = len(re.findall(r'[\u3400-\u9fff]',card[1])) if lang=='zh-hans' else len(re.findall(r"\b\w+(?:['’-]\w+)*\b",card[1]))
         assert count >= (200 if lang=='zh-hans' else 150)
@@ -50,6 +60,6 @@ for lang,other in [('en','zh-hans'),('zh-hans','en')]:
         assert re.search(r'<meta name="description" content="[^"]{20,185}">',article)
         print(f'{lang}/{slug}: {count} summary characters or words, final localized badge OK')
 stylesheet=(ROOT/'blog/site.css').read_text()
-assert '.story-download-links{display:flex;flex-wrap:wrap' in stylesheet
-assert 'max-width:100%' in stylesheet
+assert re.search(r"\.story-download-links\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap", stylesheet)
+assert re.search(r'max-width:\s*100%', stylesheet)
 print('PASS: blog pages, all summary lengths, article CTA, assets and metadata')
