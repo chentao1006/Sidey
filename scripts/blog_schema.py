@@ -7,6 +7,7 @@ from pathlib import Path
 HOST = 'https://sidey.ct106.com'
 ICON = HOST + '/assets/share-icon.png'
 PUBLICATION_DATES = {
+    'bug-report-from-error-message': '2027-01-02',
     'a-shorter-reply': '2026-12-21',
     'save-the-instructions-not-the-chat': '2026-12-28',
     'translate-without-losing-details': '2027-01-01',

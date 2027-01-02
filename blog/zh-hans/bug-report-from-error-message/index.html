@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="canonical" href="https://sidey.ct106.com/blog/zh-hans/bug-report-from-error-message/">
+<meta name="description" content="用旁白整理脱敏的 Mac 故障记录，把复现步骤、预期和实际结果与未知原因分开。">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="旁白">
+<meta property="og:title" content="旁白 - 把报错整理成问题报告">
+<meta property="og:description" content="用旁白整理脱敏的 Mac 故障记录，把复现步骤、预期和实际结果与未知原因分开。">
+<meta property="og:url" content="https://sidey.ct106.com/blog/zh-hans/bug-report-from-error-message/">
+<meta property="og:image" content="https://sidey.ct106.com/assets/share-icon.png">
+<meta property="og:image:secure_url" content="https://sidey.ct106.com/assets/share-icon.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta property="og:image:alt" content="旁白应用图标">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2027-01-02">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="旁白 - 把报错整理成问题报告">
+<meta name="twitter:description" content="用旁白整理脱敏的 Mac 故障记录，把复现步骤、预期和实际结果与未知原因分开。">
+<meta name="twitter:image" content="https://sidey.ct106.com/assets/share-icon.png">
+<meta name="twitter:image:alt" content="旁白应用图标">
+<link rel="image_src" href="https://sidey.ct106.com/assets/share-icon.png">
+<meta itemprop="image" content="https://sidey.ct106.com/assets/share-icon.png">
+<link rel="apple-touch-icon" href="https://sidey.ct106.com/assets/share-icon.png" sizes="512x512">
+<title>旁白 - 把报错整理成问题报告</title>
+<link rel="alternate" hreflang="en" href="https://sidey.ct106.com/blog/en/bug-report-from-error-message/">
+<link rel="alternate" hreflang="zh-Hans" href="https://sidey.ct106.com/blog/zh-hans/bug-report-from-error-message/">
+<link rel="icon" href="/Resources/AppIcon.png"><link rel="stylesheet" href="/guides/site.css"><link rel="stylesheet" href="/blog/site.css?v=20270101-blog-v3">
+<script defer src="/assets/website-language.js?v=20261231-manual-v2"></script>
+<script type="application/ld+json" id="blog-structured-data">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://sidey.ct106.com/blog/zh-hans/bug-report-from-error-message/#webpage","url":"https://sidey.ct106.com/blog/zh-hans/bug-report-from-error-message/","name":"把报错整理成问题报告","description":"用旁白整理脱敏的 Mac 故障记录，把复现步骤、预期和实际结果与未知原因分开。","inLanguage":"zh-Hans","breadcrumb":{"@id":"https://sidey.ct106.com/blog/zh-hans/bug-report-from-error-message/#breadcrumb"},"mainEntity":{"@id":"https://sidey.ct106.com/blog/zh-hans/bug-report-from-error-message/#article"}},{"@type":"BlogPosting","@id":"https://sidey.ct106.com/blog/zh-hans/bug-report-from-error-message/#article","headline":"把报错整理成问题报告","description":"用旁白整理脱敏的 Mac 故障记录，把复现步骤、预期和实际结果与未知原因分开。","url":"https://sidey.ct106.com/blog/zh-hans/bug-report-from-error-message/","datePublished":"2027-01-02","inLanguage":"zh-Hans","author":{"@type":"Person","name":"chentao1006","url":"https://github.com/chentao1006"},"image":"https://sidey.ct106.com/assets/share-icon.png","isPartOf":{"@id":"https://sidey.ct106.com/blog/zh-hans/#blog"},"mainEntityOfPage":{"@id":"https://sidey.ct106.com/blog/zh-hans/bug-report-from-error-message/#webpage"}},{"@type":"BreadcrumbList","@id":"https://sidey.ct106.com/blog/zh-hans/bug-report-from-error-message/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://sidey.ct106.com/zh-hans/"},{"@type":"ListItem","position":2,"name":"博客","item":"https://sidey.ct106.com/blog/zh-hans/"},{"@type":"ListItem","position":3,"name":"把报错整理成问题报告","item":"https://sidey.ct106.com/blog/zh-hans/bug-report-from-error-message/"}]}]}</script>
+</head>
+<body class="story-page"><header class="story-nav"><div class="story-shell"><a class="story-brand" href="/zh-hans/"><img src="/Resources/AppIcon.png" alt="" width="34" height="34">旁白</a><nav class="story-links" aria-label="主导航"><a href="/zh-hans/">首页</a><a href="/guides/zh-hans/">指南</a><a aria-current="page" href="/blog/zh-hans/">博客</a><a class="appstore-link" href="https://apps.apple.com/app/sidey/id6760834274" rel="noopener" aria-label="从 Mac App Store 下载"><img src="/assets/store/mac-app-store-zh-hans.svg" alt="从 Mac App Store 下载" width="140" height="40"></a></nav><details class="locale-menu"><summary aria-label="选择语言"><svg class="language-globe" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>中文</summary><div class="locale-options"><a href="/blog/zh-hans/bug-report-from-error-message/" lang="zh-Hans" hreflang="zh-Hans" aria-current="page">中文</a><a href="/blog/en/bug-report-from-error-message/" lang="en" hreflang="en">English</a></div></details></div></header>
+<main class="story-content story-article"><article><time class="story-date" datetime="2027-01-02">2027年1月2日</time><h1>把报错整理成问题报告</h1><p class="story-deck">把真实观察到的现象整理成别人能据此排查的问题报告。</p>
+<div class="story-prose"><section><h2>从导出失败到清楚的问题描述</h2><p>旁白是一款用于 Mac 日常短文本处理的轻量人工智能助手。假设你正在测试一个表格工具，点击导出后出现“无法写入输出文件”的提示。你知道文件没有生成，却不知道问题究竟出在权限、磁盘空间还是目标目录。与其直接猜原因，不如把问题描述清楚。</p></section>
+<section><h2>只提供与问题有关的事实</h2><p>先写下自己实际执行的操作和观察到的现象，删掉密钥、私人路径、内部数据和个人资料。配置好人工智能服务后，从菜单栏打开旁白，粘贴这段简短的记录，再添加类似下面的指令。这种手动输入方式不需要自动捕获选中文字。</p><blockquote><p>把以下记录整理为问题报告，包含复现步骤、预期结果、实际结果和准确报错。缺少的信息另列为待确认问题。不要编造根因、版本、操作系统或复现概率。</p></blockquote></section>
+<figure class="story-figure" style="--steps:3"><ul><li><small>01</small>原始记录脱敏</li><li><small>02</small>整理观察事实</li><li><small>03</small>审核后复制</li></ul><figcaption>原创工作流程示意，非应用截图。</figcaption></figure>
+<section><h2>提交前逐项核对</h2><p>对于上面的虚构案例，应检查报错是否原样保留、预期结果是否为成功生成导出文件、潜在原因有没有被误写为确定事实。如果目标目录、应用版本还不清楚，就等实际核实后再填写。通过旁白的复制操作把审核后的文字放入工单系统。不要仅仅因为模型给出建议，就直接执行命令或更改权限。</p></section>
+<section><h2>不要把私人资料交给不适合的服务</h2><p>菜单栏界面并不意味着远程人工智能请求在本地执行。请只提交有权与所配置服务分享的材料，并了解其数据处理方式。这里的助手负责组织文字，排查与最后提交问题报告的责任仍在你手中。</p></section></div><div class="story-more"><a href="/guides/zh-hans/rewrite-selected-text-mac/">查看相关指南</a> <a href="/blog/zh-hans/translate-without-losing-details/">相关阅读：翻译时保留细节</a></div><section class="story-download" aria-labelledby="story-download-heading"><h2 id="story-download-heading">在 Mac 上体验旁白</h2><p>从 Mac App Store 下载旁白，选一段自己的文字，试试文章中的工作方式。</p><div class="story-download-links"><a class="appstore-link" href="https://apps.apple.com/app/sidey/id6760834274" rel="noopener" aria-label="从 Mac App Store 下载"><img src="/assets/store/mac-app-store-zh-hans.svg" alt="从 Mac App Store 下载" width="140" height="40"></a></div></section></article></main>
+<footer class="story-foot"><div class="story-shell"><a href="/zh-hans/">旁白 · 首页</a></div></footer>
+<script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "dea2bf912ec74ac4ba4a43c859fbfd08"}'></script></body></html>
